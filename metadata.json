@@ -1,0 +1,6 @@
+{
+  "name": "System — Daily Strength & Habit Progression",
+  "description": "A tactile, mobile-first bodyweight fitness habit tracker and RPG progression system.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
