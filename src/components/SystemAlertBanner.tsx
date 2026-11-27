@@ -14,21 +14,18 @@ export function SystemAlertBanner({ alerts, onDismiss }: SystemAlertBannerProps)
 
   const toneBorder =
     latest.tone === 'warning'
-      ? 'border-[#EF4444]/60 bg-[#FEF2F2] dark:bg-[#1E293B]'
+      ? 'border-[#EF4444]/40 bg-[#FEF2F2] dark:bg-[#1E1520]'
       : latest.tone === 'success'
-        ? 'border-[#3B82F6]/60 bg-[#EFF6FF] dark:bg-[#1E293B]'
-        : 'border-[#E5E7EB] dark:border-[#334155] bg-[#FFFFFF] dark:bg-[#1E293B]';
+        ? 'border-[#3B82F6]/40 bg-[#EFF6FF] dark:bg-[#131B2E]'
+        : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E]';
 
-  const iconColor =
-    latest.tone === 'warning'
-      ? 'text-[#EF4444]'
-      : 'text-[#3B82F6]';
+  const iconColor = latest.tone === 'warning' ? 'text-[#EF4444]' : 'text-[#3B82F6]';
 
   return (
-    <div className="px-4 pt-3">
+    <div className="mb-4">
       <div
         role="status"
-        className={`rounded-[10px] border p-3.5 flex items-start gap-3 transition-all duration-150 ${toneBorder}`}
+        className={`rounded-2xl border p-4 flex items-start gap-3 shadow-xs dark:shadow-none transition-all duration-150 ${toneBorder}`}
       >
         <div className={`mt-0.5 shrink-0 ${iconColor}`}>
           {latest.tone === 'warning' ? (
@@ -40,10 +37,10 @@ export function SystemAlertBanner({ alerts, onDismiss }: SystemAlertBannerProps)
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
+          <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
             {latest.title}
           </div>
-          <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5 leading-relaxed">
+          <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
             {latest.message}
           </p>
         </div>
@@ -51,7 +48,7 @@ export function SystemAlertBanner({ alerts, onDismiss }: SystemAlertBannerProps)
           type="button"
           onClick={() => onDismiss(latest.id)}
           aria-label="Dismiss notification"
-          className="min-h-[32px] min-w-[32px] -mr-1 -mt-1 inline-flex items-center justify-center rounded-[6px] text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+          className="min-h-[32px] min-w-[32px] -mr-1 -mt-1 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
         >
           <X size={18} strokeWidth={1.75} />
         </button>

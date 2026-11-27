@@ -3,17 +3,19 @@
 
 @layer base {
   :root {
+    --font-display: "Outfit", -apple-system, BlinkMacSystemFont, sans-serif;
     --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   }
 
   html {
     font-family: var(--font-sans);
-    background-color: #FAFAFA;
-    color: #1F2937;
+    background-color: #F6F8FB;
+    color: #0F172A;
   }
 
   html.dark {
-    background-color: #0F172A;
+    background-color: #0B101B;
     color: #F8FAFC;
   }
 
@@ -22,15 +24,24 @@
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
-/* Subtle, clean scrollbar inside mobile preview frame */
 .system-scroll::-webkit-scrollbar {
-  width: 4px;
+  width: 5px;
+  height: 5px;
 }
 
 .system-scroll::-webkit-scrollbar-track {
@@ -39,11 +50,11 @@
 
 .system-scroll::-webkit-scrollbar-thumb {
   background: rgba(148, 163, 184, 0.25);
-  border-radius: 6px;
+  border-radius: 9999px;
 }
 
 .dark .system-scroll::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.7);
+  background: rgba(51, 65, 85, 0.75);
 }
 
 @media (prefers-reduced-motion: reduce) {

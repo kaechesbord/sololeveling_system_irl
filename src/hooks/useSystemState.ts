@@ -1,44 +1,65 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  CardioMode,
   DailyQuestState,
   DifficultyMode,
-  ExerciseId,
+  ExerciseSlot,
+  ExerciseVariantId,
   ReminderSchedule,
+  SlotProgress,
   StatKey,
   SystemAlert,
   SystemState,
   ThemeMode,
 } from '@/src/types/system';
+import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import {
   applyXpAndLevelUp,
   BASE_STAT_VALUE,
   getCountdownToMidnight,
   getDailyClearBonusXp,
-  getDailyTargets,
-  getExerciseBaseXp,
+  getDailyVariantRotation,
   getLocalDateKey,
+  getSlotBaseXp,
+  getTargetForVariant,
   getYesterdayDateKey,
   MAX_SYSTEM_STONES,
 } from '@/src/utils/systemMath';
 
-const STORAGE_KEY = 'arise_system_state_v1';
+const STORAGE_KEY = 'arise_system_state_v2';
 
-function createDefaultDailyQuest(
+function createDailyQuestForDate(
   dateKey: string,
   level: number,
   difficulty: DifficultyMode,
   useKneePushups: boolean,
-  cardioMode: CardioMode
+  preferPlankOverRun: boolean,
+  rotationSeed = 0
 ): DailyQuestState {
-  const targets = getDailyTargets(level, difficulty, useKneePushups, cardioMode);
+  const variants = getDailyVariantRotation(
+    dateKey,
+    useKneePushups,
+    preferPlankOverRun,
+    rotationSeed
+  );
+
+  const buildSlot = (slot: ExerciseSlot): SlotProgress => {
+    const variantId = variants[slot];
+    return {
+      slot,
+      variantId,
+      completedValue: 0,
+      targetValue: getTargetForVariant(variantId, level, difficulty),
+      xpAwarded: false,
+    };
+  };
+
   return {
     dateKey,
-    exercises: {
-      pushups: { id: 'pushups', completedValue: 0, targetValue: targets.pushups, xpAwarded: false },
-      squats: { id: 'squats', completedValue: 0, targetValue: targets.squats, xpAwarded: false },
-      situps: { id: 'situps', completedValue: 0, targetValue: targets.situps, xpAwarded: false },
-      cardio: { id: 'cardio', completedValue: 0, targetValue: targets.cardio, xpAwarded: false },
+    slots: {
+      push: buildSlot('push'),
+      pull_posterior: buildSlot('pull_posterior'),
+      legs_core: buildSlot('legs_core'),
+      cardio_run: buildSlot('cardio_run'),
     },
     dailyClearClaimed: false,
     claimedXpAmount: 0,
@@ -65,14 +86,14 @@ function createInitialState(): SystemState {
       systemStones: 0,
       difficulty: 'standard',
       useKneePushups: false,
-      cardioMode: 'plank',
+      preferPlankOverRun: false,
       theme: 'dark',
       highscores: {
         longestStreak: 0,
         highestSingleDayReps: 0,
         totalLifetimeReps: 0,
+        totalLifetimeSteps: 0,
         totalLifetimeCardioSeconds: 0,
-        totalLifetimeWalkKm: 0,
         questsCleared: 0,
       },
       reminders: [
@@ -83,22 +104,25 @@ function createInitialState(): SystemState {
       friendIds: ['hunter-jinwoo', 'hunter-hae', 'hunter-jinho', 'hunter-kim', 'hunter-lee'],
       lastClearedDateKey: null,
     },
-    dailyQuest: createDefaultDailyQuest(today, 1, 'standard', false, 'plank'),
+    dailyQuest: createDailyQuestForDate(today, 1, 'standard', false, false),
     penaltyQuest: {
       active: false,
       triggeredDateKey: null,
       tasks: {
         mobilityMinutes: 0,
         mobilityTarget: 10,
-        walkKm: 0,
-        walkTarget: 1.5,
+        walkSteps: 0,
+        walkTargetSteps: 1500,
       },
     },
     simulatedEveningWarning: false,
   };
 }
 
-function processDayRollover(state: SystemState, targetDateKey: string): {
+function processDayRollover(
+  state: SystemState,
+  targetDateKey: string
+): {
   nextState: SystemState;
   rolloverAlert: SystemAlert | null;
 } {
@@ -112,9 +136,9 @@ function processDayRollover(state: SystemState, targetDateKey: string): {
     state.profile.lastClearedDateKey !== state.dailyQuest.dateKey &&
     (state.profile.currentStreak > 0 ||
       state.dailyQuest.dateKey === yesterdayKey ||
-      Object.values(state.dailyQuest.exercises).some((e) => e.completedValue > 0));
+      Object.values(state.dailyQuest.slots).some((s) => s.completedValue > 0));
 
-  let nextProfile = { ...state.profile };
+  const nextProfile = { ...state.profile };
   let nextPenalty = { ...state.penaltyQuest };
   let rolloverAlert: SystemAlert | null = null;
 
@@ -135,8 +159,8 @@ function processDayRollover(state: SystemState, targetDateKey: string): {
         tasks: {
           mobilityMinutes: 0,
           mobilityTarget: 10,
-          walkKm: 0,
-          walkTarget: 1.5,
+          walkSteps: 0,
+          walkTargetSteps: 1500,
         },
       };
       rolloverAlert = {
@@ -151,16 +175,16 @@ function processDayRollover(state: SystemState, targetDateKey: string): {
       id: `newday-${Date.now()}`,
       tone: 'info',
       title: 'New Daily Quest Issued',
-      message: 'Daily strength targets have reset for the new cycle.',
+      message: 'Today’s 4-slot muscle-group rotation is ready.',
     };
   }
 
-  const nextDaily = createDefaultDailyQuest(
+  const nextDaily = createDailyQuestForDate(
     targetDateKey,
     nextProfile.level,
     nextProfile.difficulty,
     nextProfile.useKneePushups,
-    nextProfile.cardioMode
+    nextProfile.preferPlankOverRun
   );
 
   return {
@@ -181,7 +205,7 @@ function loadInitialState(): { state: SystemState; initialAlert: SystemAlert | n
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { state: fallback, initialAlert: null };
     const parsed = JSON.parse(raw) as SystemState;
-    if (!parsed?.profile || !parsed?.dailyQuest) {
+    if (!parsed?.profile || !parsed?.dailyQuest?.slots) {
       return { state: fallback, initialAlert: null };
     }
     const today = getLocalDateKey();
@@ -208,7 +232,6 @@ export function useSystemState() {
     setAlerts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
-  // Sync theme to document root & persist state
   useEffect(() => {
     const isDark = state.profile.theme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
@@ -219,7 +242,6 @@ export function useSystemState() {
     }
   }, [state]);
 
-  // Check midnight rollover every 15 seconds while active
   useEffect(() => {
     const timer = window.setInterval(() => {
       const today = getLocalDateKey();
@@ -235,66 +257,54 @@ export function useSystemState() {
     return () => window.clearInterval(timer);
   }, []);
 
-  const logExercise = useCallback(
-    (exerciseId: ExerciseId, delta: number) => {
+  const logSlot = useCallback(
+    (slot: ExerciseSlot, delta: number) => {
       let gainedLevelAlert: Omit<SystemAlert, 'id'> | null = null;
 
       setState((prev) => {
-        const currentEx = prev.dailyQuest.exercises[exerciseId];
-        const isWalk = exerciseId === 'cardio' && prev.profile.cardioMode === 'walk';
-        const rawNext = currentEx.completedValue + delta;
-        const clampedNext = isWalk
-          ? Math.max(0, Number(rawNext.toFixed(1)))
-          : Math.max(0, Math.round(rawNext));
+        if (prev.dailyQuest.dailyClearClaimed) return prev;
+        const currentSlot = prev.dailyQuest.slots[slot];
+        const meta = EXERCISE_CATALOG[currentSlot.variantId];
+        const clampedNext = Math.max(0, Math.round(currentSlot.completedValue + delta));
 
-        if (clampedNext === currentEx.completedValue) return prev;
+        if (clampedNext === currentSlot.completedValue) return prev;
 
-        const actualDiff = clampedNext - currentEx.completedValue;
-        const hitTargetNow = clampedNext >= currentEx.targetValue && !currentEx.xpAwarded;
+        const actualDiff = clampedNext - currentSlot.completedValue;
+        const hitTargetNow = clampedNext >= currentSlot.targetValue && !currentSlot.xpAwarded;
 
-        let nextProfile = { ...prev.profile };
-        let nextHighscores = { ...prev.profile.highscores };
+        const nextProfile = { ...prev.profile };
+        const nextHighscores = { ...prev.profile.highscores };
 
-        // Update volume highscores only on positive increments
-        if (actualDiff > 0) {
-          if (exerciseId === 'pushups' || exerciseId === 'squats' || exerciseId === 'situps') {
-            nextHighscores.totalLifetimeReps += actualDiff;
-          } else if (prev.profile.cardioMode === 'plank') {
-            nextHighscores.totalLifetimeCardioSeconds += actualDiff;
-          } else {
-            nextHighscores.totalLifetimeWalkKm = Number(
-              (nextHighscores.totalLifetimeWalkKm + actualDiff).toFixed(1)
-            );
-          }
-        } else if (actualDiff < 0) {
-          if (exerciseId === 'pushups' || exerciseId === 'squats' || exerciseId === 'situps') {
-            nextHighscores.totalLifetimeReps = Math.max(0, nextHighscores.totalLifetimeReps + actualDiff);
-          } else if (prev.profile.cardioMode === 'plank') {
-            nextHighscores.totalLifetimeCardioSeconds = Math.max(
-              0,
-              nextHighscores.totalLifetimeCardioSeconds + actualDiff
-            );
-          } else {
-            nextHighscores.totalLifetimeWalkKm = Math.max(
-              0,
-              Number((nextHighscores.totalLifetimeWalkKm + actualDiff).toFixed(1))
-            );
-          }
+        if (meta.unit === 'reps') {
+          nextHighscores.totalLifetimeReps = Math.max(
+            0,
+            nextHighscores.totalLifetimeReps + actualDiff
+          );
+        } else if (meta.unit === 'steps') {
+          nextHighscores.totalLifetimeSteps = Math.max(
+            0,
+            nextHighscores.totalLifetimeSteps + actualDiff
+          );
+        } else {
+          nextHighscores.totalLifetimeCardioSeconds = Math.max(
+            0,
+            nextHighscores.totalLifetimeCardioSeconds + actualDiff
+          );
         }
 
-        const updatedExercises = {
-          ...prev.dailyQuest.exercises,
-          [exerciseId]: {
-            ...currentEx,
+        const updatedSlots = {
+          ...prev.dailyQuest.slots,
+          [slot]: {
+            ...currentSlot,
             completedValue: clampedNext,
-            xpAwarded: currentEx.xpAwarded || hitTargetNow,
+            xpAwarded: currentSlot.xpAwarded || hitTargetNow,
           },
         };
 
-        const todayRepSum =
-          updatedExercises.pushups.completedValue +
-          updatedExercises.squats.completedValue +
-          updatedExercises.situps.completedValue;
+        const todayRepSum = (['push', 'pull_posterior', 'legs_core'] as ExerciseSlot[]).reduce(
+          (sum, key) => sum + updatedSlots[key].completedValue,
+          0
+        );
 
         if (todayRepSum > nextHighscores.highestSingleDayReps) {
           nextHighscores.highestSingleDayReps = todayRepSum;
@@ -303,8 +313,8 @@ export function useSystemState() {
         nextProfile.highscores = nextHighscores;
 
         if (hitTargetNow) {
-          const baseXp = getExerciseBaseXp(
-            exerciseId,
+          const baseXp = getSlotBaseXp(
+            slot,
             nextProfile.stats,
             nextProfile.difficulty,
             prev.penaltyQuest.active
@@ -318,7 +328,7 @@ export function useSystemState() {
           if (leveled.levelsGained > 0) {
             gainedLevelAlert = {
               tone: 'success',
-              title: `Level Up: Level ${leveled.newLevel}`,
+              title: `Level Up · Level ${leveled.newLevel}`,
               message: `Earned ${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
             };
           }
@@ -329,7 +339,7 @@ export function useSystemState() {
           profile: nextProfile,
           dailyQuest: {
             ...prev.dailyQuest,
-            exercises: updatedExercises,
+            slots: updatedSlots,
           },
         };
       });
@@ -341,13 +351,84 @@ export function useSystemState() {
     [pushAlert]
   );
 
+  const swapSlotVariant = useCallback(
+    (slot: ExerciseSlot, variantId: ExerciseVariantId) => {
+      setState((prev) => {
+        if (prev.dailyQuest.dailyClearClaimed) return prev;
+        const prevSlot = prev.dailyQuest.slots[slot];
+        if (prevSlot.variantId === variantId) return prev;
+
+        const prevUnit = EXERCISE_CATALOG[prevSlot.variantId].unit;
+        const nextUnit = EXERCISE_CATALOG[variantId].unit;
+        const nextTarget = getTargetForVariant(
+          variantId,
+          prev.profile.level,
+          prev.profile.difficulty
+        );
+
+        return {
+          ...prev,
+          dailyQuest: {
+            ...prev.dailyQuest,
+            slots: {
+              ...prev.dailyQuest.slots,
+              [slot]: {
+                ...prevSlot,
+                variantId,
+                targetValue: nextTarget,
+                completedValue: prevUnit === nextUnit ? prevSlot.completedValue : 0,
+                xpAwarded: prevUnit === nextUnit ? prevSlot.xpAwarded : false,
+              },
+            },
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const shuffleDailyRotation = useCallback(() => {
+    setState((prev) => {
+      if (prev.dailyQuest.dailyClearClaimed) return prev;
+      const seed = Math.floor(Math.random() * 100) + 1;
+      const nextVariants = getDailyVariantRotation(
+        prev.dailyQuest.dateKey,
+        prev.profile.useKneePushups,
+        prev.profile.preferPlankOverRun,
+        seed
+      );
+
+      const nextSlots = { ...prev.dailyQuest.slots };
+      (['push', 'pull_posterior', 'legs_core'] as ExerciseSlot[]).forEach((slot) => {
+        const variantId = nextVariants[slot];
+        nextSlots[slot] = {
+          ...nextSlots[slot],
+          variantId,
+          targetValue: getTargetForVariant(
+            variantId,
+            prev.profile.level,
+            prev.profile.difficulty
+          ),
+        };
+      });
+
+      return {
+        ...prev,
+        dailyQuest: {
+          ...prev.dailyQuest,
+          slots: nextSlots,
+        },
+      };
+    });
+  }, []);
+
   const claimDailyClear = useCallback(() => {
     let outcomeAlert: Omit<SystemAlert, 'id'> | null = null;
 
     setState((prev) => {
       if (prev.dailyQuest.dailyClearClaimed) return prev;
-      const allDone = Object.values(prev.dailyQuest.exercises).every(
-        (ex) => ex.completedValue >= ex.targetValue
+      const allDone = Object.values(prev.dailyQuest.slots).every(
+        (s) => s.completedValue >= s.targetValue
       );
       if (!allDone) return prev;
 
@@ -369,12 +450,6 @@ export function useSystemState() {
       }
 
       const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, bonusXp);
-      const nextTargets = getDailyTargets(
-        leveled.newLevel,
-        prev.profile.difficulty,
-        prev.profile.useKneePushups,
-        prev.profile.cardioMode
-      );
 
       outcomeAlert = {
         tone: 'success',
@@ -410,10 +485,6 @@ export function useSystemState() {
           ...prev.dailyQuest,
           dailyClearClaimed: true,
           claimedXpAmount: bonusXp,
-          // Keep today's completed targets intact; tomorrow's targets will reflect new level
-          exercises: {
-            ...prev.dailyQuest.exercises,
-          },
         },
         simulatedEveningWarning: false,
       };
@@ -438,14 +509,15 @@ export function useSystemState() {
             Math.min(tasks.mobilityTarget, Math.round(tasks.mobilityMinutes + delta))
           );
         } else {
-          tasks.walkKm = Math.max(
+          tasks.walkSteps = Math.max(
             0,
-            Math.min(tasks.walkTarget, Number((tasks.walkKm + delta).toFixed(1)))
+            Math.min(tasks.walkTargetSteps, Math.round(tasks.walkSteps + delta))
           );
         }
 
         const isResolved =
-          tasks.mobilityMinutes >= tasks.mobilityTarget && tasks.walkKm >= tasks.walkTarget;
+          tasks.mobilityMinutes >= tasks.mobilityTarget &&
+          tasks.walkSteps >= tasks.walkTargetSteps;
 
         if (isResolved) {
           clearedAlert = {
@@ -489,70 +561,71 @@ export function useSystemState() {
     });
   }, []);
 
-  const syncTodayTargets = (
+  const syncSlotTargets = (
     prev: SystemState,
-    difficulty: DifficultyMode,
-    useKneePushups: boolean,
-    cardioMode: CardioMode,
-    resetCardioValue: boolean
+    difficulty: DifficultyMode
   ): DailyQuestState => {
     if (prev.dailyQuest.dailyClearClaimed) return prev.dailyQuest;
-    const targets = getDailyTargets(prev.profile.level, difficulty, useKneePushups, cardioMode);
-    return {
-      ...prev.dailyQuest,
-      exercises: {
-        pushups: {
-          ...prev.dailyQuest.exercises.pushups,
-          targetValue: targets.pushups,
-        },
-        squats: {
-          ...prev.dailyQuest.exercises.squats,
-          targetValue: targets.squats,
-        },
-        situps: {
-          ...prev.dailyQuest.exercises.situps,
-          targetValue: targets.situps,
-        },
-        cardio: {
-          ...prev.dailyQuest.exercises.cardio,
-          completedValue: resetCardioValue ? 0 : prev.dailyQuest.exercises.cardio.completedValue,
-          xpAwarded: resetCardioValue ? false : prev.dailyQuest.exercises.cardio.xpAwarded,
-          targetValue: targets.cardio,
-        },
-      },
-    };
+    const nextSlots = { ...prev.dailyQuest.slots };
+    (Object.keys(nextSlots) as ExerciseSlot[]).forEach((slot) => {
+      const item = nextSlots[slot];
+      nextSlots[slot] = {
+        ...item,
+        targetValue: getTargetForVariant(item.variantId, prev.profile.level, difficulty),
+      };
+    });
+    return { ...prev.dailyQuest, slots: nextSlots };
   };
 
   const toggleKneePushups = useCallback(() => {
     setState((prev) => {
       const nextKnee = !prev.profile.useKneePushups;
+      const nextPushVariant: ExerciseVariantId = nextKnee ? 'knee_pushups' : 'pushups';
+      const nextSlots = { ...prev.dailyQuest.slots };
+
+      if (!prev.dailyQuest.dailyClearClaimed) {
+        nextSlots.push = {
+          ...nextSlots.push,
+          variantId: nextPushVariant,
+          targetValue: getTargetForVariant(
+            nextPushVariant,
+            prev.profile.level,
+            prev.profile.difficulty
+          ),
+        };
+      }
+
       return {
         ...prev,
         profile: { ...prev.profile, useKneePushups: nextKnee },
-        dailyQuest: syncTodayTargets(
-          prev,
-          prev.profile.difficulty,
-          nextKnee,
-          prev.profile.cardioMode,
-          false
-        ),
+        dailyQuest: { ...prev.dailyQuest, slots: nextSlots },
       };
     });
   }, []);
 
-  const setCardioMode = useCallback((mode: CardioMode) => {
+  const setPreferPlankOverRun = useCallback((preferPlank: boolean) => {
     setState((prev) => {
-      if (prev.profile.cardioMode === mode) return prev;
+      const nextVariant: ExerciseVariantId = preferPlank ? 'plank' : 'running';
+      const nextSlots = { ...prev.dailyQuest.slots };
+
+      if (!prev.dailyQuest.dailyClearClaimed && nextSlots.cardio_run.variantId !== nextVariant) {
+        nextSlots.cardio_run = {
+          ...nextSlots.cardio_run,
+          variantId: nextVariant,
+          completedValue: 0,
+          xpAwarded: false,
+          targetValue: getTargetForVariant(
+            nextVariant,
+            prev.profile.level,
+            prev.profile.difficulty
+          ),
+        };
+      }
+
       return {
         ...prev,
-        profile: { ...prev.profile, cardioMode: mode },
-        dailyQuest: syncTodayTargets(
-          prev,
-          prev.profile.difficulty,
-          prev.profile.useKneePushups,
-          mode,
-          true
-        ),
+        profile: { ...prev.profile, preferPlankOverRun: preferPlank },
+        dailyQuest: { ...prev.dailyQuest, slots: nextSlots },
       };
     });
   }, []);
@@ -561,13 +634,7 @@ export function useSystemState() {
     setState((prev) => ({
       ...prev,
       profile: { ...prev.profile, difficulty },
-      dailyQuest: syncTodayTargets(
-        prev,
-        difficulty,
-        prev.profile.useKneePushups,
-        prev.profile.cardioMode,
-        false
-      ),
+      dailyQuest: syncSlotTargets(prev, difficulty),
     }));
   }, []);
 
@@ -615,8 +682,8 @@ export function useSystemState() {
 
   const previewReminder = useCallback(
     async (id: ReminderSchedule['id']) => {
-      const exercises = Object.values(state.dailyQuest.exercises);
-      const remaining = exercises.filter((e) => e.completedValue < e.targetValue).length;
+      const slots = Object.values(state.dailyQuest.slots);
+      const remaining = slots.filter((s) => s.completedValue < s.targetValue).length;
       const countdown = getCountdownToMidnight();
 
       let title = 'System Alert';
@@ -658,7 +725,7 @@ export function useSystemState() {
         }
       }
     },
-    [pushAlert, state.dailyQuest.exercises]
+    [pushAlert, state.dailyQuest.slots]
   );
 
   const toggleSimulatedEveningWarning = useCallback(() => {
@@ -722,12 +789,14 @@ export function useSystemState() {
     alerts,
     dismissAlert,
     pushAlert,
-    logExercise,
+    logSlot,
+    swapSlotVariant,
+    shuffleDailyRotation,
     claimDailyClear,
     logPenaltyTask,
     allocateStat,
     toggleKneePushups,
-    setCardioMode,
+    setPreferPlankOverRun,
     setDifficulty,
     setTheme,
     updateHunterName,

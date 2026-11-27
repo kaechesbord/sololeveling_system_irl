@@ -1,14 +1,20 @@
 import {
-  CardioMode,
   DifficultyMode,
-  ExerciseId,
+  ExerciseSlot,
+  ExerciseVariantId,
   HunterRank,
   HunterStats,
 } from '@/src/types/system';
+import { EXERCISE_CATALOG } from '@/src/data/exercises';
 
 export const BASE_STAT_VALUE = 10;
 export const MAX_SYSTEM_STONES = 2;
 export const STAT_POINTS_PER_LEVEL = 3;
+export const STRIDE_KM_PER_STEP = 0.00076; // ~76 cm average running/jogging stride
+
+export function stepsToKm(steps: number): number {
+  return Number((steps * STRIDE_KM_PER_STEP).toFixed(2));
+}
 
 export function getLocalDateKey(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -26,9 +32,6 @@ export function getYesterdayDateKey(date: Date = new Date()): string {
 /**
  * Balanced RPG XP Curve:
  * XP_needed = Math.floor(100 * Math.pow(currentLevel, 1.65))
- * Lvl 1 -> 2: 100 XP
- * Lvl 10 -> 11: ~4,466 XP
- * Lvl 50 -> 51: ~63,612 XP
  */
 export function getXpNeededForNextLevel(level: number): number {
   return Math.floor(100 * Math.pow(Math.max(1, level), 1.65));
@@ -54,10 +57,6 @@ export function getNextRankThreshold(level: number): { nextRank: HunterRank; tar
   return null;
 }
 
-/**
- * Streak multiplier: 1 + (currentStreak * 0.05), capped at 1.5x base,
- * plus subtle Discipline stat bonus (+0.005 per DSC point above baseline 10).
- */
 export function getStreakMultiplier(currentStreak: number, disciplineStat: number): number {
   const baseStreakBonus = Math.min(Math.max(0, currentStreak) * 0.05, 0.5);
   const disciplineBonus = Math.max(0, disciplineStat - BASE_STAT_VALUE) * 0.005;
@@ -76,51 +75,69 @@ export function getDifficultyFactor(difficulty: DifficultyMode): number {
   }
 }
 
-/**
- * Modest, human-achievable daily target scaling:
- * Level 1 Standard starts at:
- * - 15 Push-ups (12 if Knee Push-ups)
- * - 20 Bodyweight Squats
- * - 15 Sit-ups
- * - 45s Plank OR 2.0 km Brisk Walk
- */
-export function getDailyTargets(
+export function getTargetForVariant(
+  variantId: ExerciseVariantId,
   level: number,
-  difficulty: DifficultyMode,
-  useKneePushups: boolean,
-  cardioMode: CardioMode
-): Record<ExerciseId, number> {
+  difficulty: DifficultyMode
+): number {
+  const meta = EXERCISE_CATALOG[variantId];
   const factor = getDifficultyFactor(difficulty);
   const lvlOffset = Math.max(0, level - 1);
+  const raw = meta.baseTarget + Math.floor(lvlOffset * meta.levelIncrement);
+  const scaled = raw * factor;
 
-  const rawPushups = 15 + Math.floor(lvlOffset * 1.2);
-  const pushupBase = useKneePushups ? Math.max(10, Math.round(rawPushups * 0.85)) : rawPushups;
-  const pushups = Math.min(100, Math.max(8, Math.round(pushupBase * factor)));
-
-  const squats = Math.min(120, Math.max(12, Math.round((20 + Math.floor(lvlOffset * 1.5)) * factor)));
-  const situps = Math.min(100, Math.max(10, Math.round((15 + Math.floor(lvlOffset * 1.2)) * factor)));
-
-  let cardio: number;
-  if (cardioMode === 'plank') {
-    const rawSeconds = 45 + Math.floor(lvlOffset * 2.5);
-    // Round to nearest 5 seconds, capped at 180s
-    cardio = Math.min(180, Math.max(25, Math.round((rawSeconds * factor) / 5) * 5));
-  } else {
-    const rawKm = 2.0 + Math.min(3.0, lvlOffset * 0.05);
-    // Round to nearest 0.5 km
-    cardio = Math.min(6.0, Math.max(1.0, Math.round(rawKm * factor * 2) / 2));
+  if (meta.unit === 'steps') {
+    const rounded = Math.round(scaled / 250) * 250;
+    return Math.min(meta.maxTarget, Math.max(1000, rounded));
   }
+  if (meta.unit === 's') {
+    const rounded = Math.round(scaled / 5) * 5;
+    return Math.min(meta.maxTarget, Math.max(25, rounded));
+  }
+  return Math.min(meta.maxTarget, Math.max(6, Math.round(scaled)));
+}
+
+/**
+ * Deterministic daily rotation across accessible muscle-group variants
+ * so every day hits Push + Pull/Posterior + Legs/Core + Running with fresh variety.
+ */
+export function getDailyVariantRotation(
+  dateKey: string,
+  useKneePushups: boolean,
+  preferPlankOverRun: boolean,
+  rotationSeed = 0
+): Record<ExerciseSlot, ExerciseVariantId> {
+  const parts = dateKey.split('-').map(Number);
+  const dayNum = (parts[0] || 2026) * 372 + (parts[1] || 1) * 31 + (parts[2] || 1) + rotationSeed;
+
+  const pushPool: ExerciseVariantId[] = useKneePushups
+    ? ['knee_pushups', 'incline_pushups', 'knee_pushups', 'pike_pushups']
+    : ['pushups', 'pike_pushups', 'pushups', 'incline_pushups'];
+
+  const pullPool: ExerciseVariantId[] = [
+    'superman_pulls',
+    'glute_bridges',
+    'prone_ytw',
+    'towel_rows',
+  ];
+
+  const legsCorePool: ExerciseVariantId[] = [
+    'squats',
+    'reverse_lunges',
+    'situps',
+    'calf_raises',
+  ];
 
   return {
-    pushups,
-    squats,
-    situps,
-    cardio,
+    push: pushPool[Math.abs(dayNum) % pushPool.length],
+    pull_posterior: pullPool[Math.abs(dayNum) % pullPool.length],
+    legs_core: legsCorePool[Math.abs(dayNum) % legsCorePool.length],
+    cardio_run: preferPlankOverRun ? 'plank' : 'running',
   };
 }
 
-export function getExerciseBaseXp(
-  exerciseId: ExerciseId,
+export function getSlotBaseXp(
+  slot: ExerciseSlot,
   stats: HunterStats,
   difficulty: DifficultyMode,
   penaltyActive: boolean
@@ -129,9 +146,9 @@ export function getExerciseBaseXp(
   const diffFactor = getDifficultyFactor(difficulty);
 
   let statBonus = 0;
-  if (exerciseId === 'pushups' || exerciseId === 'squats') {
+  if (slot === 'push' || slot === 'pull_posterior') {
     statBonus = Math.max(0, stats.strength - BASE_STAT_VALUE) * 0.02;
-  } else if (exerciseId === 'cardio') {
+  } else if (slot === 'cardio_run') {
     statBonus = Math.max(0, stats.endurance - BASE_STAT_VALUE) * 0.02;
   } else {
     statBonus = Math.max(0, stats.discipline - BASE_STAT_VALUE) * 0.015;
@@ -148,7 +165,6 @@ export function getDailyClearBonusXp(
   difficulty: DifficultyMode,
   penaltyActive: boolean
 ): number {
-  // Base scales modestly with level so higher-level hunters remain challenged without rapid inflation
   const baseClear = 50 + Math.floor((level - 1) * 18);
   const multiplier = getStreakMultiplier(currentStreak, stats.discipline);
   const diffFactor = getDifficultyFactor(difficulty);

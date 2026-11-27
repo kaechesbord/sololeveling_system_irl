@@ -1,177 +1,164 @@
 import React, { useState } from 'react';
-import { Check, Minus, Plus, SlidersHorizontal } from 'lucide-react';
-import { CardioMode, ExerciseId, ExerciseProgress } from '@/src/types/system';
+import { ArrowLeftRight, Check, Minus, Plus } from 'lucide-react';
+import {
+  ExerciseCatalogItem,
+  ExerciseSlot,
+  ExerciseVariantId,
+  SlotProgress,
+} from '@/src/types/system';
+import { getVariantsForSlot, SLOT_METADATA } from '@/src/data/exercises';
 import { StatBar } from '@/src/components/ui/StatBar';
 import { ActionButton } from '@/src/components/ui/ActionButton';
+import { SystemCard } from '@/src/components/ui/SystemCard';
 
 interface QuestRowProps {
-  exercise: ExerciseProgress;
-  title: string;
-  unitLabel: string;
-  subtitle?: string;
+  slotProgress: SlotProgress;
+  catalogItem: ExerciseCatalogItem;
   icon: React.ReactNode;
-  increments: number[];
-  stepUndo: number;
   locked?: boolean;
-  onLog: (id: ExerciseId, delta: number) => void;
-  variantToggle?: {
-    label: string;
-    active: boolean;
-    onToggle: () => void;
-  };
-  cardioToggle?: {
-    mode: CardioMode;
-    onChange: (mode: CardioMode) => void;
-  };
+  onLog: (slot: ExerciseSlot, delta: number) => void;
+  onSwapVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
 }
 
 export function QuestRow({
-  exercise,
-  title,
-  unitLabel,
-  subtitle,
+  slotProgress,
+  catalogItem,
   icon,
-  increments,
-  stepUndo,
   locked = false,
   onLog,
-  variantToggle,
-  cardioToggle,
+  onSwapVariant,
 }: QuestRowProps) {
   const [customOpen, setCustomOpen] = useState(false);
+  const [swapOpen, setSwapOpen] = useState(false);
   const [customValue, setCustomValue] = useState('');
 
-  const isComplete = exercise.completedValue >= exercise.targetValue;
-  const isDecimal = unitLabel === 'km';
-
-  const formatVal = (val: number) =>
-    isDecimal ? val.toFixed(1) : String(Math.round(val));
+  const isComplete = slotProgress.completedValue >= slotProgress.targetValue;
+  const variants = getVariantsForSlot(slotProgress.slot);
+  const slotMeta = SLOT_METADATA[slotProgress.slot];
 
   const handleCustomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const parsed = Number(customValue);
     if (!Number.isFinite(parsed) || parsed <= 0) return;
-    onLog(exercise.id, parsed);
+    onLog(slotProgress.slot, parsed);
     setCustomValue('');
     setCustomOpen(false);
   };
 
   return (
-    <div className="py-4 first:pt-1 last:pb-1">
-      <div className="flex items-start justify-between gap-3 mb-3">
+    <SystemCard tone={isComplete ? 'accent' : 'default'} padding="md">
+      <div className="flex items-start justify-between gap-3 mb-2.5">
         <div className="flex items-start gap-3 min-w-0">
           <div
-            className={`mt-0.5 w-9 h-9 rounded-[6px] border flex items-center justify-center shrink-0 transition-colors duration-150 ${
+            className={`mt-0.5 w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors duration-150 ${
               isComplete
                 ? 'bg-[#3B82F6] border-[#3B82F6] text-[#FFFFFF]'
-                : 'bg-[#FAFAFA] dark:bg-[#0F172A] border-[#E5E7EB] dark:border-[#334155] text-[#6B7280] dark:text-[#94A3B8]'
+                : 'bg-slate-50 dark:bg-[#1B263B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
             }`}
           >
             {isComplete ? <Check size={18} strokeWidth={1.75} /> : icon}
           </div>
 
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h3 className="text-[15px] font-semibold text-[#1F2937] dark:text-[#F8FAFC] truncate">
-                {title}
-              </h3>
+            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+              {slotMeta.label} · {catalogItem.muscleGroup}
             </div>
-            {subtitle && (
-              <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5 truncate">
-                {subtitle}
-              </p>
-            )}
+            <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-white truncate mt-0.5">
+              {catalogItem.name}
+            </h3>
           </div>
         </div>
 
         <div className="text-right shrink-0">
-          <div className="text-[15px] font-semibold tabular-nums text-[#1F2937] dark:text-[#F8FAFC]">
-            <span>{formatVal(exercise.completedValue)}</span>
-            <span className="text-[#6B7280] dark:text-[#94A3B8] font-normal">
+          <div className="text-[16px] font-bold tabular-nums text-slate-900 dark:text-white">
+            <span>{slotProgress.completedValue.toLocaleString()}</span>
+            <span className="text-slate-400 dark:text-slate-500 font-medium text-[13px]">
               {' '}
-              / {formatVal(exercise.targetValue)} {unitLabel}
+              / {slotProgress.targetValue.toLocaleString()} {catalogItem.unit}
             </span>
           </div>
-          <div className="text-[11px] font-medium text-[#6B7280] dark:text-[#94A3B8] mt-0.5">
-            {isComplete ? 'Completed' : 'In Progress'}
-          </div>
+          {!locked && variants.length > 1 && (
+            <button
+              type="button"
+              onClick={() => setSwapOpen((s) => !s)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB] mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+            >
+              <ArrowLeftRight size={14} strokeWidth={1.75} />
+              <span>{swapOpen ? 'Close Swap' : 'Swap'}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="mb-3">
-        <StatBar
-          value={exercise.completedValue}
-          max={exercise.targetValue}
-          height="sm"
-          tone="accent"
-          ariaLabel={`${title} progress`}
-        />
-      </div>
+      <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
+        {catalogItem.cue}
+      </p>
 
-      {/* Optional inline scaling / mode switcher */}
-      {(variantToggle || cardioToggle) && !locked && (
-        <div className="flex items-center justify-between gap-2 mb-3">
-          {variantToggle && (
-            <button
-              type="button"
-              onClick={variantToggle.onToggle}
-              className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC] py-1 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded-[6px]"
-            >
-              <SlidersHorizontal size={18} strokeWidth={1.75} className="scale-75" />
-              <span>{variantToggle.label}</span>
-            </button>
-          )}
-          {cardioToggle && (
-            <div className="inline-flex items-center gap-1 p-0.5 rounded-[6px] bg-[#FAFAFA] dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#334155]">
-              <button
-                type="button"
-                onClick={() => cardioToggle.onChange('plank')}
-                className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] whitespace-nowrap transition-colors ${
-                  cardioToggle.mode === 'plank'
-                    ? 'bg-[#3B82F6] text-[#FFFFFF]'
-                    : 'text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
-                }`}
-              >
-                Plank (s)
-              </button>
-              <button
-                type="button"
-                onClick={() => cardioToggle.onChange('walk')}
-                className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] whitespace-nowrap transition-colors ${
-                  cardioToggle.mode === 'walk'
-                    ? 'bg-[#3B82F6] text-[#FFFFFF]'
-                    : 'text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
-                }`}
-              >
-                Brisk Walk (km)
-              </button>
-            </div>
-          )}
+      {swapOpen && !locked && (
+        <div className="mb-3.5 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] space-y-1.5">
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1">
+            Select {slotMeta.label} Exercise
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {variants.map((variant) => {
+              const selected = variant.id === catalogItem.id;
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  onClick={() => {
+                    onSwapVariant(slotProgress.slot, variant.id);
+                    setSwapOpen(false);
+                  }}
+                  className={`text-left px-2.5 py-2 rounded-lg border text-[12px] transition-colors ${
+                    selected
+                      ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6] font-semibold'
+                      : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/20'
+                  }`}
+                >
+                  <div className="truncate">{variant.name}</div>
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    {variant.muscleGroup.split('·')[0].trim()}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 
+      <div className="mb-3.5">
+        <StatBar
+          value={slotProgress.completedValue}
+          max={slotProgress.targetValue}
+          height="sm"
+          tone="accent"
+          ariaLabel={`${catalogItem.name} progress`}
+        />
+      </div>
+
       {/* Micro-logging controls */}
       <div className="flex items-center gap-2">
-        {increments.map((amt) => (
+        {catalogItem.increments.map((amt) => (
           <ActionButton
             key={amt}
             size="sm"
             variant="secondary"
             disabled={locked}
-            onClick={() => onLog(exercise.id, amt)}
+            onClick={() => onLog(slotProgress.slot, amt)}
             className="flex-1 tabular-nums"
           >
             +{amt}
-            {unitLabel === 's' ? 's' : unitLabel === 'km' ? 'km' : ''}
+            {catalogItem.unit === 's' ? 's' : ''}
           </ActionButton>
         ))}
 
         <button
           type="button"
-          disabled={locked || exercise.completedValue <= 0}
-          onClick={() => onLog(exercise.id, -stepUndo)}
-          aria-label={`Subtract ${stepUndo} from ${title}`}
-          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[6px] border border-[#E5E7EB] dark:border-[#334155] bg-[#FAFAFA] dark:bg-[#0F172A] text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC] hover:bg-[#F3F4F6] dark:hover:bg-[#334155]/60 active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+          disabled={locked || slotProgress.completedValue <= 0}
+          onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
+          aria-label={`Subtract ${catalogItem.stepUndo} from ${catalogItem.name}`}
+          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#1B263B] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#24324D] active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
         >
           <Minus size={18} strokeWidth={1.75} />
         </button>
@@ -180,11 +167,11 @@ export function QuestRow({
           type="button"
           disabled={locked}
           onClick={() => setCustomOpen((o) => !o)}
-          aria-label={`Custom log amount for ${title}`}
-          className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[6px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+          aria-label={`Custom log amount for ${catalogItem.name}`}
+          className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
             customOpen
               ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6]'
-              : 'border-[#E5E7EB] dark:border-[#334155] bg-[#FAFAFA] dark:bg-[#0F172A] text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
+              : 'border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#1B263B] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Plus size={18} strokeWidth={1.75} />
@@ -195,20 +182,19 @@ export function QuestRow({
         <form onSubmit={handleCustomSubmit} className="mt-2.5 flex items-center gap-2">
           <input
             type="number"
-            inputMode="decimal"
-            step={isDecimal ? '0.1' : '1'}
-            min={isDecimal ? '0.1' : '1'}
-            max={isDecimal ? '50' : '500'}
+            inputMode="numeric"
+            min="1"
+            max="5000"
             value={customValue}
             onChange={(e) => setCustomValue(e.target.value)}
-            placeholder={`Custom ${unitLabel}`}
-            className="flex-1 min-h-[40px] px-3 rounded-[6px] border border-[#E5E7EB] dark:border-[#334155] bg-[#FAFAFA] dark:bg-[#0F172A] text-[14px] text-[#1F2937] dark:text-[#F8FAFC] placeholder:text-[#6B7280] dark:placeholder:text-[#94A3B8] tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+            placeholder={`Custom ${catalogItem.unit}`}
+            className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
           />
           <ActionButton type="submit" size="sm" variant="primary">
             Log
           </ActionButton>
         </form>
       )}
-    </div>
+    </SystemCard>
   );
 }

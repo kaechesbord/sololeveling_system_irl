@@ -47,50 +47,47 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
 
   return (
     <div className="space-y-4">
-      {/* Standing Summary */}
-      <SystemCard>
+      <SystemCard tone="hero">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-[6px] bg-[#3B82F6]/10 border border-[#3B82F6]/40 text-[#3B82F6] flex items-center justify-center shrink-0">
-              <Trophy size={18} strokeWidth={1.75} />
+          <div className="flex items-center gap-3.5 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-[#3B82F6]/10 border border-[#3B82F6]/30 text-[#3B82F6] flex items-center justify-center shrink-0">
+              <Trophy size={20} strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <div className="text-[12px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
+              <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
                 Hunter Association Standing
               </div>
-              <div className="text-[18px] font-bold tabular-nums text-[#1F2937] dark:text-[#F8FAFC]">
+              <div className="text-[20px] font-bold tabular-nums text-slate-900 dark:text-white">
                 Rank #{userPosition} of {entries.length}
               </div>
             </div>
           </div>
 
           <div className="text-right shrink-0 tabular-nums">
-            <div className="text-[14px] font-semibold text-[#3B82F6]">
+            <div className="text-[15px] font-bold text-[#3B82F6]">
               Top {Math.max(1, 100 - percentile)}%
             </div>
-            <div className="text-[12px] text-[#6B7280] dark:text-[#94A3B8]">
+            <div className="text-[12px] text-slate-500 dark:text-slate-400">
               Lv. {state.profile.level} · {state.profile.currentStreak}d streak
             </div>
           </div>
         </div>
       </SystemCard>
 
-      {/* Filter Controls & Leaderboard Table */}
       <SystemCard>
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h2 className="text-[15px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
             Association Rankings
           </h2>
 
-          {/* Global / Friends segmented control */}
-          <div className="inline-flex items-center p-0.5 rounded-[6px] bg-[#FAFAFA] dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#334155]">
+          <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => setScope('global')}
-              className={`px-3 py-1.5 text-[12px] font-medium rounded-[6px] whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-1.5 text-[12px] font-semibold rounded-lg whitespace-nowrap transition-colors ${
                 scope === 'global'
-                  ? 'bg-[#3B82F6] text-[#FFFFFF]'
-                  : 'text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
+                  ? 'bg-[#3B82F6] text-white'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Global
@@ -98,10 +95,10 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
             <button
               type="button"
               onClick={() => setScope('friends')}
-              className={`px-3 py-1.5 text-[12px] font-medium rounded-[6px] whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-1.5 text-[12px] font-semibold rounded-lg whitespace-nowrap transition-colors ${
                 scope === 'friends'
-                  ? 'bg-[#3B82F6] text-[#FFFFFF]'
-                  : 'text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
+                  ? 'bg-[#3B82F6] text-white'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               Friends
@@ -109,13 +106,12 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
           </div>
         </div>
 
-        {/* Search & Rank Tier filter */}
-        <div className="space-y-2.5 mb-4">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+          <div className="relative flex-1">
             <Search
-              size={18}
+              size={17}
               strokeWidth={1.75}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7280] dark:text-[#94A3B8] pointer-events-none"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
             <input
               type="text"
@@ -123,20 +119,20 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search hunter or guild"
               aria-label="Search hunter or guild"
-              className="w-full min-h-[40px] pl-9 pr-3 rounded-[6px] border border-[#E5E7EB] dark:border-[#334155] bg-[#FAFAFA] dark:bg-[#0F172A] text-[13px] text-[#1F2937] dark:text-[#F8FAFC] placeholder:text-[#6B7280] dark:placeholder:text-[#94A3B8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+              className="w-full min-h-[40px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
             {RANK_FILTERS.map((tier) => (
               <button
                 key={tier}
                 type="button"
                 onClick={() => setRankFilter(tier)}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-[6px] border whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border whitespace-nowrap shrink-0 transition-colors ${
                   rankFilter === tier
                     ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6]'
-                    : 'border-[#E5E7EB] dark:border-[#334155] bg-transparent text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
+                    : 'border-slate-200 dark:border-white/[0.08] bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 {tier}
@@ -145,8 +141,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
           </div>
         </div>
 
-        {/* Table Header */}
-        <div className="grid grid-cols-[28px_1fr_62px_52px_34px] gap-2 pb-2 border-b border-[#E5E7EB] dark:border-[#334155] text-[11px] font-semibold text-[#6B7280] dark:text-[#94A3B8]">
+        <div className="grid grid-cols-[32px_1fr_66px_58px_36px] gap-2 pb-2.5 border-b border-slate-200 dark:border-white/[0.06] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           <span>#</span>
           <span>Hunter</span>
           <span className="text-right">Tier</span>
@@ -155,50 +150,50 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-[14px] font-medium text-[#1F2937] dark:text-[#F8FAFC]">
+          <div className="py-12 text-center">
+            <p className="text-[14px] font-semibold text-slate-900 dark:text-white">
               No matching hunters found
             </p>
-            <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-1">
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">
               Clear your search filter or add hunters from the Global tab.
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-[#E5E7EB] dark:divide-[#334155]">
+          <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06]">
             {filtered.map((entry) => {
               const globalRankIndex = entries.findIndex((e) => e.id === entry.id) + 1;
               return (
                 <div
                   key={entry.id}
-                  className={`grid grid-cols-[28px_1fr_62px_52px_34px] gap-2 items-center py-3 -mx-2 px-2 rounded-[6px] ${
+                  className={`grid grid-cols-[32px_1fr_66px_58px_36px] gap-2 items-center py-3 -mx-2 px-2 rounded-xl ${
                     entry.isCurrentUser
-                      ? 'bg-[#3B82F6]/10 border border-[#3B82F6]/40 my-1'
+                      ? 'bg-[#3B82F6]/10 border border-[#3B82F6]/35 my-1'
                       : ''
                   }`}
                 >
-                  <span className="text-[13px] font-semibold tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
+                  <span className="text-[13px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">
                     {globalRankIndex}
                   </span>
 
                   <div className="min-w-0">
-                    <div className="text-[13px] font-semibold text-[#1F2937] dark:text-[#F8FAFC] truncate">
+                    <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
                       {entry.name}
                       {entry.isCurrentUser && (
                         <span className="text-[#3B82F6] font-medium ml-1.5">(You)</span>
                       )}
                     </div>
-                    <div className="text-[11px] text-[#6B7280] dark:text-[#94A3B8] truncate tabular-nums">
-                      Lv. {entry.level} · {entry.totalVolume.toLocaleString()} reps
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                      Lv. {entry.level} · {entry.division} · {entry.totalVolume.toLocaleString()} reps
                     </div>
                   </div>
 
                   <div className="text-right">
-                    <span className="inline-block px-1.5 py-0.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#334155] text-[11px] font-semibold tabular-nums text-[#1F2937] dark:text-[#F8FAFC]">
+                    <span className="inline-block px-2 py-0.5 rounded-lg border border-slate-200 dark:border-white/[0.08] text-[11px] font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                       {entry.rank.replace('-Rank', '')}
                     </span>
                   </div>
 
-                  <div className="text-right text-[13px] font-semibold tabular-nums text-[#1F2937] dark:text-[#F8FAFC]">
+                  <div className="text-right text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">
                     {entry.currentStreak}d
                   </div>
 
@@ -212,16 +207,16 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                             ? `Remove ${entry.name} from friends`
                             : `Add ${entry.name} to friends`
                         }
-                        className={`w-8 h-8 rounded-[6px] inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+                        className={`w-8 h-8 rounded-lg inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
                           entry.isFriend
                             ? 'text-[#3B82F6] hover:bg-[#3B82F6]/10'
-                            : 'text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
+                            : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >
                         {entry.isFriend ? (
-                          <UserCheck size={18} strokeWidth={1.75} className="scale-90" />
+                          <UserCheck size={17} strokeWidth={1.75} />
                         ) : (
-                          <UserPlus size={18} strokeWidth={1.75} className="scale-90" />
+                          <UserPlus size={17} strokeWidth={1.75} />
                         )}
                       </button>
                     )}

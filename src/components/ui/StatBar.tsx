@@ -26,8 +26,8 @@ export function StatBar({
     tone === 'danger'
       ? 'bg-[#EF4444]'
       : tone === 'neutral'
-        ? 'bg-[#6B7280] dark:bg-[#94A3B8]'
-        : 'bg-[#3B82F6]';
+        ? 'bg-slate-500 dark:bg-slate-400'
+        : 'bg-gradient-to-r from-[#3B82F6] to-[#0EA5E9]';
 
   const trackHeight = height === 'sm' ? 'h-1.5' : 'h-2';
 
@@ -36,12 +36,12 @@ export function StatBar({
       {(labelLeft || labelRight) && (
         <div className="flex items-baseline justify-between gap-2 mb-1.5 text-[12px]">
           {labelLeft && (
-            <span className="text-[#6B7280] dark:text-[#94A3B8] font-medium truncate">
+            <span className="text-slate-500 dark:text-slate-400 font-medium truncate">
               {labelLeft}
             </span>
           )}
           {labelRight && (
-            <span className="text-[#1F2937] dark:text-[#F8FAFC] font-semibold tabular-nums whitespace-nowrap shrink-0">
+            <span className="text-slate-900 dark:text-slate-100 font-semibold tabular-nums whitespace-nowrap shrink-0">
               {labelRight}
             </span>
           )}
@@ -53,10 +53,10 @@ export function StatBar({
         aria-valuenow={Math.round(pct)}
         aria-valuemin={0}
         aria-valuemax={100}
-        className={`w-full ${trackHeight} rounded-[6px] bg-[#E5E7EB] dark:bg-[#0F172A] overflow-hidden`}
+        className={`w-full ${trackHeight} rounded-full bg-slate-200/80 dark:bg-[#0B101B] overflow-hidden`}
       >
         <div
-          className={`h-full rounded-[6px] ${fillClass} transition-[width] duration-200 ease-out`}
+          className={`h-full rounded-full ${fillClass} transition-[width] duration-200 ease-out`}
           style={{ width: `${pct}%` }}
         />
       </div>

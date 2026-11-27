@@ -8,13 +8,12 @@ import {
   TerminalSquare,
 } from 'lucide-react';
 import {
-  CardioMode,
   DifficultyMode,
   ReminderSchedule,
   SystemState,
   ThemeMode,
 } from '@/src/types/system';
-import { getDailyTargets } from '@/src/utils/systemMath';
+import { getTargetForVariant } from '@/src/utils/systemMath';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 
@@ -27,7 +26,7 @@ interface SystemScreenProps {
   onPreviewReminder: (id: ReminderSchedule['id']) => void;
   onSetDifficulty: (mode: DifficultyMode) => void;
   onToggleKneePushups: () => void;
-  onSetCardioMode: (mode: CardioMode) => void;
+  onSetPreferPlankOverRun: (preferPlank: boolean) => void;
   onSetTheme: (theme: ThemeMode) => void;
   onToggleEveningWarning: () => void;
   onSimulateRollover: (mode: 'cleared' | 'missed') => void;
@@ -40,7 +39,7 @@ export function SystemScreen({
   onPreviewReminder,
   onSetDifficulty,
   onToggleKneePushups,
-  onSetCardioMode,
+  onSetPreferPlankOverRun,
   onSetTheme,
   onToggleEveningWarning,
   onSimulateRollover,
@@ -49,15 +48,24 @@ export function SystemScreen({
   const [confirmReset, setConfirmReset] = useState(false);
   const { profile, dailyQuest, simulatedEveningWarning } = state;
 
-  const remainingCount = Object.values(dailyQuest.exercises).filter(
-    (ex) => ex.completedValue < ex.targetValue
+  const remainingCount = Object.values(dailyQuest.slots).filter(
+    (s) => s.completedValue < s.targetValue
   ).length;
 
-  const previewTargets = getDailyTargets(
+  const samplePushTarget = getTargetForVariant(
+    profile.useKneePushups ? 'knee_pushups' : 'pushups',
     profile.level,
-    profile.difficulty,
-    profile.useKneePushups,
-    profile.cardioMode
+    profile.difficulty
+  );
+  const samplePullTarget = getTargetForVariant(
+    'superman_pulls',
+    profile.level,
+    profile.difficulty
+  );
+  const sampleRunTarget = getTargetForVariant(
+    profile.preferPlankOverRun ? 'plank' : 'running',
+    profile.level,
+    profile.difficulty
   );
 
   const getReminderCopy = (id: ReminderSchedule['id']) => {
@@ -71,28 +79,28 @@ export function SystemScreen({
   };
 
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* Smart Reminders Scheduler */}
       <SystemCard>
         <div className="flex items-center gap-2 mb-1">
           <Bell size={18} strokeWidth={1.75} className="text-[#3B82F6]" />
-          <h2 className="text-[15px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
             System Reminders
           </h2>
         </div>
-        <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mb-4">
-          Configure 3 daily checkpoints to prevent missed quests and streaks.
+        <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-4">
+          Configure 3 daily checkpoints to protect your active streak.
         </p>
 
-        <div className="divide-y divide-[#E5E7EB] dark:divide-[#334155]">
+        <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06]">
           {profile.reminders.map((reminder) => (
             <div key={reminder.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-[14px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
+                  <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
                     {reminder.label}
                   </div>
-                  <div className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] truncate">
+                  <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate">
                     {getReminderCopy(reminder.id)}
                   </div>
                 </div>
@@ -105,13 +113,13 @@ export function SystemScreen({
                   onClick={() =>
                     onUpdateReminder(reminder.id, { enabled: !reminder.enabled })
                   }
-                  className={`w-11 h-6 rounded-[6px] border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+                  className={`w-11 h-6 rounded-lg border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
                     reminder.enabled
                       ? 'bg-[#3B82F6] border-[#3B82F6] justify-end'
-                      : 'bg-[#E5E7EB] dark:bg-[#0F172A] border-[#D1D5DB] dark:border-[#334155] justify-start'
+                      : 'bg-slate-200 dark:bg-[#0B101B] border-slate-300 dark:border-white/[0.08] justify-start'
                   }`}
                 >
-                  <span className="w-4 h-4 rounded-[4px] bg-[#FFFFFF] block" />
+                  <span className="w-4 h-4 rounded-md bg-white block" />
                 </button>
               </div>
 
@@ -124,7 +132,7 @@ export function SystemScreen({
                     onUpdateReminder(reminder.id, { time: e.target.value })
                   }
                   aria-label={`${reminder.label} time`}
-                  className="min-h-[38px] px-2.5 rounded-[6px] border border-[#E5E7EB] dark:border-[#334155] bg-[#FAFAFA] dark:bg-[#0F172A] text-[13px] font-medium tabular-nums text-[#1F2937] dark:text-[#F8FAFC] disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                  className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] font-medium tabular-nums text-slate-900 dark:text-white disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
                 />
                 <ActionButton
                   size="sm"
@@ -144,15 +152,15 @@ export function SystemScreen({
       <SystemCard>
         <div className="flex items-center gap-2 mb-1">
           <Sliders size={18} strokeWidth={1.75} className="text-[#3B82F6]" />
-          <h2 className="text-[15px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
             Quest Calibration
           </h2>
         </div>
-        <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mb-4">
-          Current Lv. {profile.level} targets: {previewTargets.pushups} push-ups ·{' '}
-          {previewTargets.squats} squats · {previewTargets.situps} sit-ups ·{' '}
-          {previewTargets.cardio}
-          {profile.cardioMode === 'plank' ? 's plank' : ' km walk'}
+        <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-4 tabular-nums">
+          Lv. {profile.level} baseline: {samplePushTarget} push-ups · {samplePullTarget} floor pulls ·{' '}
+          {profile.preferPlankOverRun
+            ? `${sampleRunTarget}s plank`
+            : `${sampleRunTarget.toLocaleString()} steps`}
         </p>
 
         <div className="grid grid-cols-3 gap-2 mb-4">
@@ -161,10 +169,10 @@ export function SystemScreen({
               key={mode}
               type="button"
               onClick={() => onSetDifficulty(mode)}
-              className={`min-h-[42px] px-2 rounded-[6px] border text-[13px] font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+              className={`min-h-[42px] px-2 rounded-xl border text-[13px] font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
                 profile.difficulty === mode
-                  ? 'bg-[#3B82F6] border-[#3B82F6] text-[#FFFFFF]'
-                  : 'bg-[#FAFAFA] dark:bg-[#0F172A] border-[#E5E7EB] dark:border-[#334155] text-[#6B7280] dark:text-[#94A3B8] hover:text-[#1F2937] dark:hover:text-[#F8FAFC]'
+                  ? 'bg-[#3B82F6] border-[#3B82F6] text-white'
+                  : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {mode}
@@ -172,14 +180,14 @@ export function SystemScreen({
           ))}
         </div>
 
-        <div className="space-y-3 pt-3 border-t border-[#E5E7EB] dark:border-[#334155]">
+        <div className="space-y-3.5 pt-3.5 border-t border-slate-200/80 dark:border-white/[0.06]">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[13px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
-                Knee Push-ups Scaling
+              <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                Knee Push-ups Default
               </div>
-              <div className="text-[12px] text-[#6B7280] dark:text-[#94A3B8]">
-                Accessible upper-body progression
+              <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                Accessible upper-body push scaling
               </div>
             </div>
             <button
@@ -188,47 +196,47 @@ export function SystemScreen({
               aria-checked={profile.useKneePushups}
               aria-label="Toggle Knee Push-ups scaling"
               onClick={onToggleKneePushups}
-              className={`w-11 h-6 rounded-[6px] border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+              className={`w-11 h-6 rounded-lg border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
                 profile.useKneePushups
                   ? 'bg-[#3B82F6] border-[#3B82F6] justify-end'
-                  : 'bg-[#E5E7EB] dark:bg-[#0F172A] border-[#D1D5DB] dark:border-[#334155] justify-start'
+                  : 'bg-slate-200 dark:bg-[#0B101B] border-slate-300 dark:border-white/[0.08] justify-start'
               }`}
             >
-              <span className="w-4 h-4 rounded-[4px] bg-[#FFFFFF] block" />
+              <span className="w-4 h-4 rounded-md bg-white block" />
             </button>
           </div>
 
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-[13px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
-                Conditioning Slot
+              <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                Cardio Slot Default
               </div>
-              <div className="text-[12px] text-[#6B7280] dark:text-[#94A3B8]">
-                Plank seconds or brisk walk distance
+              <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                Running pedometer or static Plank hold
               </div>
             </div>
-            <div className="inline-flex items-center p-0.5 rounded-[6px] bg-[#FAFAFA] dark:bg-[#0F172A] border border-[#E5E7EB] dark:border-[#334155]">
+            <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08]">
               <button
                 type="button"
-                onClick={() => onSetCardioMode('plank')}
-                className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
-                  profile.cardioMode === 'plank'
-                    ? 'bg-[#3B82F6] text-[#FFFFFF]'
-                    : 'text-[#6B7280] dark:text-[#94A3B8]'
+                onClick={() => onSetPreferPlankOverRun(false)}
+                className={`px-2.5 py-1 text-[12px] font-semibold rounded-lg transition-colors ${
+                  !profile.preferPlankOverRun
+                    ? 'bg-[#3B82F6] text-white'
+                    : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Plank
+                Running
               </button>
               <button
                 type="button"
-                onClick={() => onSetCardioMode('walk')}
-                className={`px-2.5 py-1 text-[12px] font-medium rounded-[6px] transition-colors ${
-                  profile.cardioMode === 'walk'
-                    ? 'bg-[#3B82F6] text-[#FFFFFF]'
-                    : 'text-[#6B7280] dark:text-[#94A3B8]'
+                onClick={() => onSetPreferPlankOverRun(true)}
+                className={`px-2.5 py-1 text-[12px] font-semibold rounded-lg transition-colors ${
+                  profile.preferPlankOverRun
+                    ? 'bg-[#3B82F6] text-white'
+                    : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Walk
+                Plank
               </button>
             </div>
           </div>
@@ -237,56 +245,54 @@ export function SystemScreen({
 
       {/* Theme Appearance */}
       <SystemCard>
-        <div className="flex items-center justify-between gap-3 mb-3">
-          <div>
-            <h2 className="text-[15px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
-              Display Theme
-            </h2>
-            <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8]">
-              Slate Dark or Crisp Light interface
-            </p>
-          </div>
+        <div className="mb-3.5">
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
+            Display Theme
+          </h2>
+          <p className="text-[12px] text-slate-500 dark:text-slate-400">
+            Obsidian Dark or Crisp Light interface
+          </p>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => onSetTheme('dark')}
-            className={`min-h-[44px] px-3 rounded-[6px] border inline-flex items-center justify-center gap-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+            className={`min-h-[44px] px-3 rounded-xl border inline-flex items-center justify-center gap-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
               profile.theme === 'dark'
-                ? 'bg-[#3B82F6] border-[#3B82F6] text-[#FFFFFF]'
-                : 'bg-[#FAFAFA] dark:bg-[#0F172A] border-[#E5E7EB] dark:border-[#334155] text-[#6B7280] dark:text-[#94A3B8]'
+                ? 'bg-[#3B82F6] border-[#3B82F6] text-white'
+                : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
             }`}
           >
-            <Moon size={18} strokeWidth={1.75} />
-            <span>Slate Dark</span>
+            <Moon size={17} strokeWidth={1.75} />
+            <span>Obsidian Dark</span>
           </button>
 
           <button
             type="button"
             onClick={() => onSetTheme('light')}
-            className={`min-h-[44px] px-3 rounded-[6px] border inline-flex items-center justify-center gap-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+            className={`min-h-[44px] px-3 rounded-xl border inline-flex items-center justify-center gap-2 text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
               profile.theme === 'light'
-                ? 'bg-[#3B82F6] border-[#3B82F6] text-[#FFFFFF]'
-                : 'bg-[#FAFAFA] dark:bg-[#0F172A] border-[#E5E7EB] dark:border-[#334155] text-[#6B7280] dark:text-[#94A3B8]'
+                ? 'bg-[#3B82F6] border-[#3B82F6] text-white'
+                : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
             }`}
           >
-            <Sun size={18} strokeWidth={1.75} />
+            <Sun size={17} strokeWidth={1.75} />
             <span>Crisp Light</span>
           </button>
         </div>
       </SystemCard>
 
-      {/* Cycle Testing & Profile Reset */}
+      {/* Cycle Verification & Data */}
       <SystemCard>
         <div className="flex items-center gap-2 mb-1">
-          <TerminalSquare size={18} strokeWidth={1.75} className="text-[#6B7280] dark:text-[#94A3B8]" />
-          <h2 className="text-[15px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
+          <TerminalSquare size={18} strokeWidth={1.75} className="text-slate-400" />
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
             Cycle Verification &amp; Data
           </h2>
         </div>
-        <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mb-3.5">
-          Preview evening warnings, midnight rollovers, and Penalty Recovery states immediately.
+        <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
+          Test evening warnings, midnight rollovers, and Penalty Recovery immediately.
         </p>
 
         <div className="space-y-2">
@@ -318,7 +324,7 @@ export function SystemScreen({
             </ActionButton>
           </div>
 
-          <div className="pt-2 border-t border-[#E5E7EB] dark:border-[#334155]">
+          <div className="pt-2 border-t border-slate-200/80 dark:border-white/[0.06]">
             {confirmReset ? (
               <div className="flex items-center gap-2">
                 <ActionButton
@@ -347,7 +353,7 @@ export function SystemScreen({
                 fullWidth
                 onClick={() => setConfirmReset(true)}
               >
-                <RotateCcw size={18} strokeWidth={1.75} className="scale-90" />
+                <RotateCcw size={16} strokeWidth={1.75} />
                 <span>Reset Hunter Profile</span>
               </ActionButton>
             )}

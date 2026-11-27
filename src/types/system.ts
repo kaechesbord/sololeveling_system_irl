@@ -9,9 +9,25 @@ export type HunterRank =
 
 export type DifficultyMode = 'beginner' | 'standard' | 'athlete';
 
-export type ExerciseId = 'pushups' | 'squats' | 'situps' | 'cardio';
+export type ExerciseSlot = 'push' | 'pull_posterior' | 'legs_core' | 'cardio_run';
 
-export type CardioMode = 'plank' | 'walk';
+export type ExerciseVariantId =
+  | 'pushups'
+  | 'knee_pushups'
+  | 'pike_pushups'
+  | 'incline_pushups'
+  | 'superman_pulls'
+  | 'glute_bridges'
+  | 'prone_ytw'
+  | 'towel_rows'
+  | 'squats'
+  | 'reverse_lunges'
+  | 'situps'
+  | 'calf_raises'
+  | 'running'
+  | 'plank';
+
+export type ExerciseUnit = 'reps' | 'steps' | 's';
 
 export type StatKey = 'strength' | 'endurance' | 'discipline';
 
@@ -19,8 +35,23 @@ export type ThemeMode = 'dark' | 'light';
 
 export type TabId = 'quest' | 'status' | 'rankings' | 'system';
 
-export interface ExerciseProgress {
-  id: ExerciseId;
+export interface ExerciseCatalogItem {
+  id: ExerciseVariantId;
+  slot: ExerciseSlot;
+  name: string;
+  muscleGroup: string;
+  cue: string;
+  unit: ExerciseUnit;
+  baseTarget: number;
+  levelIncrement: number;
+  maxTarget: number;
+  increments: number[];
+  stepUndo: number;
+}
+
+export interface SlotProgress {
+  slot: ExerciseSlot;
+  variantId: ExerciseVariantId;
   completedValue: number;
   targetValue: number;
   xpAwarded: boolean;
@@ -29,13 +60,13 @@ export interface ExerciseProgress {
 export interface PenaltyTaskProgress {
   mobilityMinutes: number;
   mobilityTarget: number;
-  walkKm: number;
-  walkTarget: number;
+  walkSteps: number;
+  walkTargetSteps: number;
 }
 
 export interface DailyQuestState {
-  dateKey: string; // YYYY-MM-DD local date
-  exercises: Record<ExerciseId, ExerciseProgress>;
+  dateKey: string;
+  slots: Record<ExerciseSlot, SlotProgress>;
   dailyClearClaimed: boolean;
   claimedXpAmount: number;
 }
@@ -49,7 +80,7 @@ export interface PenaltyQuestState {
 export interface ReminderSchedule {
   id: 'morning' | 'midday' | 'evening';
   label: string;
-  time: string; // HH:mm
+  time: string;
   enabled: boolean;
 }
 
@@ -63,8 +94,8 @@ export interface Highscores {
   longestStreak: number;
   highestSingleDayReps: number;
   totalLifetimeReps: number;
+  totalLifetimeSteps: number;
   totalLifetimeCardioSeconds: number;
-  totalLifetimeWalkKm: number;
   questsCleared: number;
 }
 
@@ -78,10 +109,10 @@ export interface HunterProfile {
   statPointsAvailable: number;
   stats: HunterStats;
   currentStreak: number;
-  systemStones: number; // Max 2
+  systemStones: number;
   difficulty: DifficultyMode;
   useKneePushups: boolean;
-  cardioMode: CardioMode;
+  preferPlankOverRun: boolean;
   theme: ThemeMode;
   highscores: Highscores;
   reminders: ReminderSchedule[];

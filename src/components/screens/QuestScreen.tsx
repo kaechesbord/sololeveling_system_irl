@@ -2,15 +2,16 @@ import React, { useEffect, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowUpDown,
   CheckCircle2,
   Clock,
   Dumbbell,
-  Footprints,
   ShieldAlert,
-  Target,
+  Shuffle,
   Timer,
 } from 'lucide-react';
-import { CardioMode, ExerciseId, SystemState } from '@/src/types/system';
+import { ExerciseSlot, ExerciseVariantId, SystemState } from '@/src/types/system';
+import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import {
   getCountdownToMidnight,
   getDailyClearBonusXp,
@@ -21,24 +22,26 @@ import {
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { StatBar } from '@/src/components/ui/StatBar';
+import { ProgressRing } from '@/src/components/ui/ProgressRing';
 import { QuestRow } from '@/src/components/ui/QuestRow';
+import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 
 interface QuestScreenProps {
   state: SystemState;
-  onLogExercise: (id: ExerciseId, delta: number) => void;
+  onLogSlot: (slot: ExerciseSlot, delta: number) => void;
+  onSwapSlotVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
+  onShuffleRotation: () => void;
   onClaimDailyClear: () => void;
   onLogPenaltyTask: (task: 'mobility' | 'walk', delta: number) => void;
-  onToggleKneePushups: () => void;
-  onChangeCardioMode: (mode: CardioMode) => void;
 }
 
 export function QuestScreen({
   state,
-  onLogExercise,
+  onLogSlot,
+  onSwapSlotVariant,
+  onShuffleRotation,
   onClaimDailyClear,
   onLogPenaltyTask,
-  onToggleKneePushups,
-  onChangeCardioMode,
 }: QuestScreenProps) {
   const [now, setNow] = useState(() => new Date());
   const [claiming, setClaiming] = useState(false);
@@ -51,17 +54,23 @@ export function QuestScreen({
   const { profile, dailyQuest, penaltyQuest, simulatedEveningWarning } = state;
   const countdown = getCountdownToMidnight(now);
 
-  const exercisesList = [
-    dailyQuest.exercises.pushups,
-    dailyQuest.exercises.squats,
-    dailyQuest.exercises.situps,
-    dailyQuest.exercises.cardio,
+  const slotList = [
+    dailyQuest.slots.push,
+    dailyQuest.slots.pull_posterior,
+    dailyQuest.slots.legs_core,
+    dailyQuest.slots.cardio_run,
   ];
 
-  const completedCount = exercisesList.filter(
-    (ex) => ex.completedValue >= ex.targetValue
+  const completedCount = slotList.filter(
+    (s) => s.completedValue >= s.targetValue
   ).length;
   const allCompleted = completedCount === 4;
+
+  const overallCompletionRatio =
+    slotList.reduce(
+      (acc, s) => acc + Math.min(1, s.completedValue / Math.max(1, s.targetValue)),
+      0
+    ) / 4;
 
   const isEveningWarning =
     !dailyQuest.dailyClearClaimed &&
@@ -87,57 +96,104 @@ export function QuestScreen({
     }, 150);
   };
 
+  const renderSlotIcon = (slot: ExerciseSlot) => {
+    switch (slot) {
+      case 'push':
+        return <Dumbbell size={18} strokeWidth={1.75} />;
+      case 'pull_posterior':
+        return <ArrowUpDown size={18} strokeWidth={1.75} />;
+      case 'legs_core':
+        return <Activity size={18} strokeWidth={1.75} />;
+      case 'cardio_run':
+      default:
+        return <Timer size={18} strokeWidth={1.75} />;
+    }
+  };
+
   return (
     <div className="space-y-4">
-      {/* Primary Quest Status & XP Anchor */}
-      <SystemCard tone={isEveningWarning ? 'danger' : 'default'}>
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 text-[12px] font-medium">
-              {dailyQuest.dailyClearClaimed ? (
-                <span className="inline-flex items-center gap-1.5 text-[#3B82F6]">
-                  <CheckCircle2 size={18} strokeWidth={1.75} className="scale-75 -ml-0.5" />
-                  <span>Daily Quest: Cleared</span>
-                </span>
-              ) : isEveningWarning ? (
-                <span className="inline-flex items-center gap-1.5 text-[#EF4444]">
-                  <AlertTriangle size={18} strokeWidth={1.75} className="scale-75 -ml-0.5" />
-                  <span>Warning: Incomplete Quest</span>
-                </span>
-              ) : (
-                <span className="text-[#3B82F6]">Daily Quest: Active</span>
-              )}
-              <span aria-hidden="true" className="text-[#6B7280] dark:text-[#94A3B8]">
-                ·
+      {/* Modern Hero Card with Completion Ring & Live Midnight Countdown */}
+      <SystemCard tone={isEveningWarning ? 'danger' : 'hero'} padding="lg">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+          <div className="flex items-center gap-4 min-w-0">
+            <ProgressRing
+              value={Math.round(overallCompletionRatio * 100)}
+              max={100}
+              size={84}
+              strokeWidth={7}
+              tone={isEveningWarning ? 'danger' : 'accent'}
+            >
+              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white leading-none">
+                {completedCount}/4
               </span>
-              <span className="text-[#6B7280] dark:text-[#94A3B8] tabular-nums">
-                {completedCount}/4 Complete
+              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-1">
+                Quests
               </span>
-            </div>
+            </ProgressRing>
 
-            <h1 className="text-[20px] font-bold tracking-tight text-[#1F2937] dark:text-[#F8FAFC] mt-1">
-              Strength Training
-            </h1>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[12px] font-medium">
+                {dailyQuest.dailyClearClaimed ? (
+                  <span className="inline-flex items-center gap-1.5 text-[#3B82F6]">
+                    <CheckCircle2 size={15} strokeWidth={1.75} />
+                    <span>Daily Quest: Cleared</span>
+                  </span>
+                ) : isEveningWarning ? (
+                  <span className="inline-flex items-center gap-1.5 text-[#EF4444]">
+                    <AlertTriangle size={15} strokeWidth={1.75} />
+                    <span>Warning: Incomplete Quest</span>
+                  </span>
+                ) : (
+                  <span className="text-[#3B82F6]">Daily Quest: Active</span>
+                )}
+                <span aria-hidden="true" className="text-slate-400">
+                  ·
+                </span>
+                <span className="text-slate-500 dark:text-slate-400 capitalize">
+                  {profile.difficulty}
+                </span>
+              </div>
+
+              <h1 className="text-[22px] sm:text-[24px] font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">
+                Full-Body Conditioning
+              </h1>
+              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+                Push · Pull &amp; Posterior · Legs &amp; Core · Running
+              </p>
+            </div>
           </div>
 
-          <div className="text-right shrink-0">
-            <div className="inline-flex items-center gap-1 text-[12px] font-medium text-[#6B7280] dark:text-[#94A3B8]">
-              <Clock size={18} strokeWidth={1.75} className="scale-75" />
-              <span>Reset</span>
+          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-200/80 dark:border-white/[0.06] shrink-0">
+            <div className="text-left sm:text-right">
+              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                <Clock size={14} strokeWidth={1.75} />
+                <span>Midnight Reset</span>
+              </div>
+              <div
+                className={`text-[18px] font-mono-tabular font-semibold mt-0.5 ${
+                  isEveningWarning
+                    ? 'text-[#EF4444]'
+                    : 'text-slate-900 dark:text-white'
+                }`}
+              >
+                {countdown.hours}:{countdown.minutes}:{countdown.seconds}
+              </div>
             </div>
-            <div
-              className={`text-[15px] font-semibold tabular-nums mt-0.5 ${
-                isEveningWarning
-                  ? 'text-[#EF4444]'
-                  : 'text-[#1F2937] dark:text-[#F8FAFC]'
-              }`}
-            >
-              {countdown.hours}:{countdown.minutes}:{countdown.seconds}
-            </div>
+
+            {!dailyQuest.dailyClearClaimed && (
+              <button
+                type="button"
+                onClick={onShuffleRotation}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#1B263B] text-[12px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#24324D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+              >
+                <Shuffle size={14} strokeWidth={1.75} />
+                <span>Rotate Split</span>
+              </button>
+            )}
           </div>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-[#E5E7EB] dark:border-[#334155]">
+        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-white/[0.06]">
           <StatBar
             value={profile.currentXp}
             max={xpNeeded}
@@ -146,37 +202,39 @@ export function QuestScreen({
             labelRight={`${profile.currentXp.toLocaleString()} / ${xpNeeded.toLocaleString()} XP`}
             ariaLabel="Hunter level XP progress"
           />
-          <div className="flex items-center justify-between text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-2 tabular-nums">
-            <span>Streak: {profile.currentStreak}d ({multiplier.toFixed(2)}x XP)</span>
+          <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-slate-400 mt-2 tabular-nums">
+            <span>
+              Streak: {profile.currentStreak}d ({multiplier.toFixed(2)}x XP)
+            </span>
             <span>Clear Bonus: +{potentialClearXp} XP</span>
           </div>
         </div>
       </SystemCard>
 
-      {/* Penalty Zone Recovery Card (if active) */}
+      {/* Penalty Zone Recovery Card */}
       {penaltyQuest.active && (
         <SystemCard tone="danger">
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-9 h-9 rounded-[6px] bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] flex items-center justify-center shrink-0">
               <ShieldAlert size={18} strokeWidth={1.75} />
             </div>
             <div>
-              <h2 className="text-[15px] font-semibold text-[#EF4444]">
+              <h2 className="text-[15px] font-bold text-[#EF4444]">
                 Penalty Recovery Quest
               </h2>
-              <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5 leading-relaxed">
+              <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
                 Previous cycle missed without a System Stone. Complete light recovery tasks to restore 100% XP rate.
               </p>
             </div>
           </div>
 
-          <div className="space-y-3 pt-3 border-t border-[#E5E7EB] dark:border-[#334155]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#EF4444]/20">
             <div>
               <div className="flex items-center justify-between text-[13px] mb-1.5">
-                <span className="font-medium text-[#1F2937] dark:text-[#F8FAFC]">
+                <span className="font-semibold text-slate-900 dark:text-white">
                   Mobility &amp; Joint Stretch
                 </span>
-                <span className="tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
+                <span className="tabular-nums text-slate-500 dark:text-slate-400">
                   {penaltyQuest.tasks.mobilityMinutes} / {penaltyQuest.tasks.mobilityTarget} min
                 </span>
               </div>
@@ -204,11 +262,11 @@ export function QuestScreen({
 
             <div>
               <div className="flex items-center justify-between text-[13px] mb-1.5">
-                <span className="font-medium text-[#1F2937] dark:text-[#F8FAFC]">
+                <span className="font-semibold text-slate-900 dark:text-white">
                   Recovery Walk
                 </span>
-                <span className="tabular-nums text-[#6B7280] dark:text-[#94A3B8]">
-                  {penaltyQuest.tasks.walkKm.toFixed(1)} / {penaltyQuest.tasks.walkTarget.toFixed(1)} km
+                <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                  {penaltyQuest.tasks.walkSteps.toLocaleString()} / {penaltyQuest.tasks.walkTargetSteps.toLocaleString()} steps
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -216,19 +274,19 @@ export function QuestScreen({
                   size="sm"
                   variant="secondary"
                   className="flex-1 tabular-nums"
-                  disabled={penaltyQuest.tasks.walkKm >= penaltyQuest.tasks.walkTarget}
-                  onClick={() => onLogPenaltyTask('walk', 0.5)}
+                  disabled={penaltyQuest.tasks.walkSteps >= penaltyQuest.tasks.walkTargetSteps}
+                  onClick={() => onLogPenaltyTask('walk', 500)}
                 >
-                  +0.5 km
+                  +500 steps
                 </ActionButton>
                 <ActionButton
                   size="sm"
                   variant="secondary"
                   className="flex-1 tabular-nums"
-                  disabled={penaltyQuest.tasks.walkKm >= penaltyQuest.tasks.walkTarget}
-                  onClick={() => onLogPenaltyTask('walk', 1.0)}
+                  disabled={penaltyQuest.tasks.walkSteps >= penaltyQuest.tasks.walkTargetSteps}
+                  onClick={() => onLogPenaltyTask('walk', 1000)}
                 >
-                  +1.0 km
+                  +1,000 steps
                 </ActionButton>
               </div>
             </div>
@@ -239,22 +297,22 @@ export function QuestScreen({
       {/* Daily Clear Claim Banner */}
       {allCompleted && !dailyQuest.dailyClearClaimed && (
         <SystemCard tone="accent">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
-                All Daily Objectives Met
+              <div className="text-[15px] font-bold text-slate-900 dark:text-white">
+                All 4 Daily Objectives Complete
               </div>
-              <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5 tabular-nums">
+              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
                 Claim +{potentialClearXp} XP clear bonus ({multiplier.toFixed(2)}x streak).
               </p>
             </div>
             <ActionButton
               variant="primary"
-              size="sm"
+              size="md"
               loading={claiming}
               onClick={handleClaim}
             >
-              Claim Clear
+              Claim Daily Clear
             </ActionButton>
           </div>
         </SystemCard>
@@ -263,101 +321,69 @@ export function QuestScreen({
       {dailyQuest.dailyClearClaimed && (
         <SystemCard tone="accent">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[6px] bg-[#3B82F6] text-[#FFFFFF] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
               <CheckCircle2 size={18} strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <div className="text-[14px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
-                Quest Cleared for Today
+              <div className="text-[15px] font-bold text-slate-900 dark:text-white">
+                Daily Quest Cleared
               </div>
-              <p className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] mt-0.5 tabular-nums">
-                +{dailyQuest.claimedXpAmount} XP awarded. Next quest issues at 00:00.
+              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                +{dailyQuest.claimedXpAmount} XP awarded. Next muscle-group rotation issues at 00:00.
               </p>
             </div>
           </div>
         </SystemCard>
       )}
 
-      {/* Daily Exercises Checklist with Micro-Logging */}
-      <SystemCard>
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-[14px] font-semibold text-[#1F2937] dark:text-[#F8FAFC]">
-            Required Exercises
-          </h2>
-          <span className="text-[12px] text-[#6B7280] dark:text-[#94A3B8] capitalize">
-            {profile.difficulty} scaling
-          </span>
-        </div>
+      {/* 4 Balanced Exercise Cards (Responsive 1-col mobile, 2-col desktop) */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+        <QuestRow
+          slotProgress={dailyQuest.slots.push}
+          catalogItem={EXERCISE_CATALOG[dailyQuest.slots.push.variantId]}
+          icon={renderSlotIcon('push')}
+          locked={dailyQuest.dailyClearClaimed}
+          onLog={onLogSlot}
+          onSwapVariant={onSwapSlotVariant}
+        />
 
-        <div className="divide-y divide-[#E5E7EB] dark:divide-[#334155]">
-          <QuestRow
-            exercise={dailyQuest.exercises.pushups}
-            title={profile.useKneePushups ? 'Knee Push-ups' : 'Push-ups'}
-            subtitle="Upper body · Log across sets"
-            unitLabel="reps"
-            icon={<Dumbbell size={18} strokeWidth={1.75} />}
-            increments={[1, 5, 10]}
-            stepUndo={1}
-            locked={dailyQuest.dailyClearClaimed}
-            onLog={onLogExercise}
-            variantToggle={{
-              label: profile.useKneePushups ? 'Switch to Standard' : 'Scale to Knee Push-ups',
-              active: profile.useKneePushups,
-              onToggle: onToggleKneePushups,
-            }}
-          />
+        <QuestRow
+          slotProgress={dailyQuest.slots.pull_posterior}
+          catalogItem={EXERCISE_CATALOG[dailyQuest.slots.pull_posterior.variantId]}
+          icon={renderSlotIcon('pull_posterior')}
+          locked={dailyQuest.dailyClearClaimed}
+          onLog={onLogSlot}
+          onSwapVariant={onSwapSlotVariant}
+        />
 
-          <QuestRow
-            exercise={dailyQuest.exercises.squats}
-            title="Bodyweight Squats"
-            subtitle="Lower body · Full depth"
-            unitLabel="reps"
-            icon={<Activity size={18} strokeWidth={1.75} />}
-            increments={[1, 5, 10]}
-            stepUndo={1}
-            locked={dailyQuest.dailyClearClaimed}
-            onLog={onLogExercise}
-          />
+        <QuestRow
+          slotProgress={dailyQuest.slots.legs_core}
+          catalogItem={EXERCISE_CATALOG[dailyQuest.slots.legs_core.variantId]}
+          icon={renderSlotIcon('legs_core')}
+          locked={dailyQuest.dailyClearClaimed}
+          onLog={onLogSlot}
+          onSwapVariant={onSwapSlotVariant}
+        />
 
-          <QuestRow
-            exercise={dailyQuest.exercises.situps}
-            title="Sit-ups / Crunches"
-            subtitle="Core stability · Controlled tempo"
-            unitLabel="reps"
-            icon={<Target size={18} strokeWidth={1.75} />}
-            increments={[1, 5, 10]}
-            stepUndo={1}
+        {dailyQuest.slots.cardio_run.variantId === 'running' ? (
+          <RunningPedometerCard
+            slotProgress={dailyQuest.slots.cardio_run}
+            catalogItem={EXERCISE_CATALOG.running}
             locked={dailyQuest.dailyClearClaimed}
-            onLog={onLogExercise}
+            onLog={onLogSlot}
+            onSwapVariant={onSwapSlotVariant}
           />
-
+        ) : (
           <QuestRow
-            exercise={dailyQuest.exercises.cardio}
-            title={profile.cardioMode === 'plank' ? 'Plank Hold' : 'Brisk Walk / Jog'}
-            subtitle={
-              profile.cardioMode === 'plank'
-                ? 'Isometric core · Accumulate seconds'
-                : 'Aerobic conditioning · Distance'
-            }
-            unitLabel={profile.cardioMode === 'plank' ? 's' : 'km'}
-            icon={
-              profile.cardioMode === 'plank' ? (
-                <Timer size={18} strokeWidth={1.75} />
-              ) : (
-                <Footprints size={18} strokeWidth={1.75} />
-              )
-            }
-            increments={profile.cardioMode === 'plank' ? [5, 10, 15] : [0.5, 1.0, 2.0]}
-            stepUndo={profile.cardioMode === 'plank' ? 5 : 0.5}
+            slotProgress={dailyQuest.slots.cardio_run}
+            catalogItem={EXERCISE_CATALOG[dailyQuest.slots.cardio_run.variantId]}
+            icon={renderSlotIcon('cardio_run')}
             locked={dailyQuest.dailyClearClaimed}
-            onLog={onLogExercise}
-            cardioToggle={{
-              mode: profile.cardioMode,
-              onChange: onChangeCardioMode,
-            }}
+            onLog={onLogSlot}
+            onSwapVariant={onSwapSlotVariant}
           />
-        </div>
-      </SystemCard>
+        )}
+      </div>
     </div>
   );
 }
