@@ -68,13 +68,7 @@ export function ProgressRing({
           strokeLinecap="butt"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
-          style={{
-            filter:
-              tone === 'danger'
-                ? 'drop-shadow(0 0 6px rgba(239, 68, 68, 0.45))'
-                : 'drop-shadow(0 0 6px rgba(56, 189, 248, 0.45))',
-          }}
-          className="transition-[stroke-dashoffset] duration-300 ease-out"
+          className="transition-[stroke-dashoffset] duration-200 ease-out"
         />
       </svg>
       {children && (

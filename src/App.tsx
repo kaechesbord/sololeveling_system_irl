@@ -89,7 +89,7 @@ export default function App() {
   return (
     <div className="min-h-dvh system-canvas-bg text-[#0F172A] dark:text-[#F0F7FF] flex flex-col lg:flex-row transition-colors duration-150">
       {/* Desktop Sidebar Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-300/80 dark:border-[#38BDF8]/25 bg-white/90 dark:bg-[#050C1B]/95 backdrop-blur-xl p-5 justify-between sticky top-0 h-dvh">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-300/80 dark:border-[#38BDF8]/25 bg-white dark:bg-[#050C1B] p-5 justify-between sticky top-0 h-dvh">
         <div>
           <div className="flex items-center justify-between px-2 mb-6">
             <span className="font-display text-[20px] font-bold tracking-[0.14em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow whitespace-nowrap shrink-0">
@@ -163,7 +163,7 @@ export default function App() {
           style={{
             paddingTop: `max(env(safe-area-inset-top, 0px), ${profile.topInsetPx ?? 0}px)`,
           }}
-          className="lg:hidden sticky top-0 z-30 border-b border-slate-300/80 dark:border-[#38BDF8]/30 bg-white/90 dark:bg-[#050C1B]/90 backdrop-blur-xl"
+          className="lg:hidden sticky top-0 z-30 border-b border-slate-300/80 dark:border-[#38BDF8]/30 bg-white dark:bg-[#050C1B]"
         >
           <div className="min-h-[54px] px-4 py-2 flex items-center justify-between gap-4">
             <span className="font-display text-[17px] font-bold tracking-[0.06em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow whitespace-nowrap shrink-0">
@@ -184,7 +184,7 @@ export default function App() {
         </header>
 
         {/* Desktop Subheader */}
-        <header className="hidden lg:flex h-16 px-8 border-b border-slate-300/80 dark:border-[#38BDF8]/25 bg-white/75 dark:bg-[#050C1B]/80 backdrop-blur-md items-center justify-between">
+        <header className="hidden lg:flex h-16 px-8 border-b border-slate-300/80 dark:border-[#38BDF8]/25 bg-white dark:bg-[#050C1B] items-center justify-between">
           <h1 className="font-display text-[19px] font-bold tracking-[0.08em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow">
             {tabTitles[activeTab]}
           </h1>
@@ -254,7 +254,7 @@ export default function App() {
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-300/80 dark:border-[#38BDF8]/30 bg-white/92 dark:bg-[#050C1B]/95 backdrop-blur-xl"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-300/80 dark:border-[#38BDF8]/30 bg-white dark:bg-[#050C1B]"
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;

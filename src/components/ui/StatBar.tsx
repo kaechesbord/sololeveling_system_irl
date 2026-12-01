@@ -24,10 +24,10 @@ export function StatBar({
 
   const fillClass =
     tone === 'danger'
-      ? 'bg-gradient-to-r from-[#DC2626] to-[#F87171] dark:shadow-[0_0_10px_rgba(239,68,68,0.55)]'
+      ? 'bg-gradient-to-r from-[#DC2626] to-[#F87171]'
       : tone === 'neutral'
         ? 'bg-slate-500 dark:bg-slate-400'
-        : 'bg-gradient-to-r from-[#2563EB] via-[#0EA5E9] to-[#7DD3FC] dark:shadow-[0_0_10px_rgba(56,189,248,0.55)]';
+        : 'bg-gradient-to-r from-[#2563EB] via-[#0EA5E9] to-[#7DD3FC]';
 
   const trackHeight = height === 'sm' ? 'h-2' : 'h-2.5';
 

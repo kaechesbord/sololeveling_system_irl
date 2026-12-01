@@ -28,12 +28,12 @@ export function ActionButton({
 
   const variantClass =
     variant === 'primary'
-      ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] dark:from-[#0EA5E9] dark:to-[#2563EB] text-[#FFFFFF] border border-[#1D4ED8] dark:border-[#7DD3FC]/70 hover:brightness-110 active:brightness-95 shadow-xs dark:shadow-[0_0_16px_rgba(56,189,248,0.28)]'
+      ? 'bg-gradient-to-b from-[#2563EB] to-[#1D4ED8] dark:from-[#0EA5E9] dark:to-[#2563EB] text-[#FFFFFF] border border-[#1D4ED8] dark:border-[#7DD3FC]/70 hover:brightness-110 active:brightness-95'
       : variant === 'danger'
-        ? 'bg-[#EF4444] text-[#FFFFFF] border border-[#EF4444] dark:border-[#FCA5A5]/60 hover:bg-[#DC2626] active:bg-[#B91C1C] dark:shadow-[0_0_14px_rgba(239,68,68,0.28)]'
+        ? 'bg-[#EF4444] text-[#FFFFFF] border border-[#EF4444] dark:border-[#FCA5A5]/60 hover:bg-[#DC2626] active:bg-[#B91C1C]'
         : variant === 'ghost'
           ? 'bg-transparent text-slate-600 dark:text-slate-400 border border-transparent hover:bg-slate-100 dark:hover:bg-[#38BDF8]/10 hover:text-slate-900 dark:hover:text-[#E0F2FE]'
-          : 'bg-slate-50 dark:bg-[#0B172F]/90 text-slate-900 dark:text-[#E0F2FE] border border-slate-300/90 dark:border-[#38BDF8]/30 hover:bg-slate-100 dark:hover:bg-[#112346] dark:hover:border-[#38BDF8]/60';
+          : 'bg-slate-50 dark:bg-[#0B172F] text-slate-900 dark:text-[#E0F2FE] border border-slate-300/90 dark:border-[#38BDF8]/30 hover:bg-slate-100 dark:hover:bg-[#112346] dark:hover:border-[#38BDF8]/60';
 
   return (
     <button

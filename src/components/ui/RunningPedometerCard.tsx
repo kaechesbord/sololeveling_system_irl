@@ -130,7 +130,7 @@ export function RunningPedometerCard({
           <div
             className={`mt-0.5 w-10 h-10 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
               isComplete
-                ? 'bg-[#2563EB] dark:bg-[#0EA5E9] border-[#38BDF8] text-[#FFFFFF] dark:shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                ? 'bg-[#2563EB] dark:bg-[#0EA5E9] border-[#38BDF8] text-[#FFFFFF]'
                 : 'bg-slate-50 dark:bg-[#0B172F] border-slate-300/90 dark:border-[#38BDF8]/30 text-[#2563EB] dark:text-[#7DD3FC]'
             }`}
           >

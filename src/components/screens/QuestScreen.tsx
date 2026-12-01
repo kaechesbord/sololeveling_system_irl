@@ -39,6 +39,29 @@ interface QuestScreenProps {
   onLogPenaltyTask: (task: 'mobility' | 'walk', delta: number) => void;
 }
 
+function MidnightCountdownClock({ isEveningWarning }: { isEveningWarning: boolean }) {
+  const [countdown, setCountdown] = useState(() => getCountdownToMidnight());
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setCountdown(getCountdownToMidnight());
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  return (
+    <div
+      className={`text-[18px] font-mono-tabular font-semibold mt-0.5 ${
+        isEveningWarning
+          ? 'text-[#EF4444] dark:system-text-danger-glow'
+          : 'text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow'
+      }`}
+    >
+      {countdown.hours}:{countdown.minutes}:{countdown.seconds}
+    </div>
+  );
+}
+
 export function QuestScreen({
   state,
   onLogSlot,
@@ -49,16 +72,10 @@ export function QuestScreen({
   onClaimDailyClear,
   onLogPenaltyTask,
 }: QuestScreenProps) {
-  const [now, setNow] = useState(() => new Date());
   const [claiming, setClaiming] = useState(false);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
   const { profile, dailyQuest, penaltyQuest, simulatedEveningWarning } = state;
-  const countdown = getCountdownToMidnight(now);
+  const countdown = getCountdownToMidnight();
 
   const slotList = [
     dailyQuest.slots.push,
@@ -194,15 +211,7 @@ export function QuestScreen({
                 <Clock size={14} strokeWidth={1.75} />
                 <span>Midnight Reset</span>
               </div>
-              <div
-                className={`text-[18px] font-mono-tabular font-semibold mt-0.5 ${
-                  isEveningWarning
-                    ? 'text-[#EF4444] dark:system-text-danger-glow'
-                    : 'text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow'
-                }`}
-              >
-                {countdown.hours}:{countdown.minutes}:{countdown.seconds}
-              </div>
+              <MidnightCountdownClock isEveningWarning={isEveningWarning} />
             </div>
           </div>
         </div>
