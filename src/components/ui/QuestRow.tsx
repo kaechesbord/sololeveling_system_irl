@@ -84,42 +84,54 @@ export function QuestRow({
       <div className="flex items-start justify-between gap-3 mb-2.5">
         <div className="flex items-start gap-3 min-w-0">
           <div
-            className={`mt-0.5 w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 transition-colors duration-150 ${
+            className={`mt-0.5 w-10 h-10 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors duration-150 ${
               isComplete
-                ? 'bg-[#3B82F6] border-[#3B82F6] text-[#FFFFFF]'
-                : 'bg-slate-50 dark:bg-[#1B263B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
+                ? 'bg-[#2563EB] dark:bg-[#0EA5E9] border-[#38BDF8] text-[#FFFFFF] dark:shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                : 'bg-slate-50 dark:bg-[#0B172F] border-slate-300/90 dark:border-[#38BDF8]/30 text-[#2563EB] dark:text-[#7DD3FC]'
             }`}
           >
-            {isComplete ? <Check size={18} strokeWidth={1.75} /> : icon}
+            {isComplete ? <Check size={18} strokeWidth={2} /> : icon}
           </div>
 
           <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-[#93C5FD] truncate">
               {slotMeta.label} · {catalogItem.muscleGroup}
             </div>
-            <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-white truncate mt-0.5">
+            <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] truncate mt-0.5">
               {catalogItem.name}
             </h3>
           </div>
         </div>
 
         <div className="text-right shrink-0">
-          <div className="text-[16px] font-bold tabular-nums text-slate-900 dark:text-white">
-            <span>{slotProgress.completedValue.toLocaleString()}</span>
-            <span className="text-slate-400 dark:text-slate-500 font-medium text-[13px]">
-              {' '}
-              / {slotProgress.targetValue.toLocaleString()} {catalogItem.unit}
+          <div className="flex items-center justify-end gap-2">
+            <div className="font-mono-tabular text-[14px] sm:text-[15px] font-bold text-slate-900 dark:text-[#E0F2FE]">
+              <span>[{slotProgress.completedValue.toLocaleString()}</span>
+              <span className="text-slate-400 dark:text-[#7DD3FC]/70 font-medium">
+                /{slotProgress.targetValue.toLocaleString()} {catalogItem.unit}]
+              </span>
+            </div>
+            <span
+              aria-hidden="true"
+              className={`w-6 h-6 rounded-[3px] border flex items-center justify-center shrink-0 transition-colors ${
+                isComplete
+                  ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
+                  : 'border-slate-300 dark:border-[#38BDF8]/30 text-transparent'
+              }`}
+            >
+              <Check size={14} strokeWidth={2.25} />
             </span>
           </div>
+
           {!locked && (
-            <div className="flex items-center justify-end gap-2.5 mt-0.5">
+            <div className="flex items-center justify-end gap-2.5 mt-1">
               <button
                 type="button"
                 onClick={() => {
                   setAdjustOpen((a) => !a);
                   setSwapOpen(false);
                 }}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#3B82F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-[#7DD3FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded"
               >
                 <SlidersHorizontal size={13} strokeWidth={1.75} />
                 <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
@@ -132,7 +144,7 @@ export function QuestRow({
                     setSwapOpen((s) => !s);
                     setAdjustOpen(false);
                   }}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#38BDF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded"
                 >
                   <ArrowLeftRight size={14} strokeWidth={1.75} />
                   <span>{swapOpen ? 'Close' : 'Swap'}</span>
@@ -143,26 +155,26 @@ export function QuestRow({
         </div>
       </div>
 
-      <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3 leading-relaxed">
+      <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mb-3 leading-relaxed">
         {catalogItem.cue}
       </p>
 
       {adjustOpen && !locked && (
-        <div className="mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] space-y-3">
+        <div className="mb-3.5 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[#38BDF8]/25 space-y-3">
           {/* Target Adjustment */}
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-[#BAE6FD]">
                 Daily Target ({catalogItem.unit})
                 {isCustomTarget && (
-                  <span className="ml-1.5 text-[#3B82F6]">· Custom</span>
+                  <span className="ml-1.5 text-[#2563EB] dark:text-[#38BDF8]">· Custom</span>
                 )}
               </span>
               {isCustomTarget && (
                 <button
                   type="button"
                   onClick={() => onUpdateTarget(slotProgress.slot, null)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB]"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#38BDF8] hover:underline"
                 >
                   <RotateCcw size={12} strokeWidth={1.75} />
                   <span>Reset ({defaultTargetValue})</span>
@@ -209,7 +221,7 @@ export function QuestRow({
                   value={targetInput}
                   onChange={(e) => setTargetInput(e.target.value)}
                   aria-label={`Set target ${catalogItem.unit} for ${catalogItem.name}`}
-                  className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                  className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-white dark:bg-[#0B172F] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
                 />
                 <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
                   Set
@@ -230,9 +242,9 @@ export function QuestRow({
           </div>
 
           {/* Lower / Set Logged Reps */}
-          <div className="pt-2.5 border-t border-slate-200/80 dark:border-white/[0.06]">
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-[#38BDF8]/15">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-[#BAE6FD]">
                 Lower or Edit Logged {catalogItem.unit === 's' ? 'Seconds' : 'Reps'}
               </span>
               {slotProgress.completedValue > 0 && (
@@ -275,7 +287,7 @@ export function QuestRow({
                   value={loggedInput}
                   onChange={(e) => setLoggedInput(e.target.value)}
                   aria-label={`Set completed ${catalogItem.unit} for ${catalogItem.name}`}
-                  className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                  className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-white dark:bg-[#0B172F] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
                 />
                 <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
                   Save
@@ -287,8 +299,8 @@ export function QuestRow({
       )}
 
       {swapOpen && !locked && (
-        <div className="mb-3.5 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] space-y-1.5">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1">
+        <div className="mb-3.5 p-2.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[#38BDF8]/25 space-y-1.5">
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-[#93C5FD] px-1">
             Select {slotMeta.label} Exercise (keeps each exercise’s own reps)
           </div>
           <div className="grid grid-cols-2 gap-1.5">
@@ -302,10 +314,10 @@ export function QuestRow({
                     onSwapVariant(slotProgress.slot, variant.id);
                     setSwapOpen(false);
                   }}
-                  className={`text-left px-2.5 py-2 rounded-lg border text-[12px] transition-colors ${
+                  className={`text-left px-2.5 py-2 rounded-[4px] border text-[12px] transition-colors ${
                     selected
-                      ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6] font-semibold'
-                      : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-slate-700 dark:text-slate-200 hover:border-slate-300 dark:hover:border-white/20'
+                      ? 'border-[#38BDF8] bg-[#38BDF8]/12 text-[#2563EB] dark:text-[#7DD3FC] font-semibold'
+                      : 'border-slate-300/80 dark:border-[#38BDF8]/20 bg-white dark:bg-[#0B172F] text-slate-700 dark:text-slate-200 hover:border-[#38BDF8]/50'
                   }`}
                 >
                   <div className="truncate">{variant.name}</div>
@@ -350,7 +362,7 @@ export function QuestRow({
           disabled={locked || slotProgress.completedValue <= 0}
           onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
           aria-label={`Subtract ${catalogItem.stepUndo} from ${catalogItem.name}`}
-          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#1B263B] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#24324D] active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[#38BDF8]/30 bg-slate-50 dark:bg-[#0B172F] text-slate-600 dark:text-[#BAE6FD] hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#112346] active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
         >
           <Minus size={18} strokeWidth={1.75} />
         </button>
@@ -360,10 +372,10 @@ export function QuestRow({
           disabled={locked}
           onClick={() => setCustomOpen((o) => !o)}
           aria-label={`Custom add or subtract amount for ${catalogItem.name}`}
-          className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+          className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
             customOpen
-              ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6]'
-              : 'border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#1B263B] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
+              : 'border-slate-300/90 dark:border-[#38BDF8]/30 bg-slate-50 dark:bg-[#0B172F] text-slate-600 dark:text-[#BAE6FD] hover:text-slate-900 dark:hover:text-white'
           }`}
         >
           <Plus size={18} strokeWidth={1.75} />
@@ -386,7 +398,7 @@ export function QuestRow({
             value={customValue}
             onChange={(e) => setCustomValue(e.target.value)}
             placeholder={`Amount (${catalogItem.unit})`}
-            className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+            className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-slate-50 dark:bg-[#040B1A] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
           />
           <ActionButton
             type="button"

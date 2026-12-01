@@ -19,11 +19,12 @@ export function ProgressRing({
 }: ProgressRingProps) {
   const safeMax = Math.max(1, max);
   const ratio = Math.max(0, Math.min(1, value / safeMax));
-  const radius = (size - strokeWidth) / 2;
+  const outerRadius = size / 2 - 2;
+  const radius = (size - strokeWidth) / 2 - 4;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ratio);
 
-  const strokeColor = tone === 'danger' ? '#EF4444' : '#3B82F6';
+  const strokeColor = tone === 'danger' ? '#EF4444' : '#38BDF8';
 
   return (
     <div
@@ -37,6 +38,17 @@ export function ProgressRing({
         className="-rotate-90"
         aria-hidden="true"
       >
+        {/* Outer architectural HUD tick reticle */}
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={outerRadius}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1}
+          strokeDasharray="3 4"
+          className="text-[#2563EB]/30 dark:text-[#38BDF8]/35"
+        />
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -44,7 +56,7 @@ export function ProgressRing({
           fill="none"
           stroke="currentColor"
           strokeWidth={strokeWidth}
-          className="text-slate-200/80 dark:text-[#0B101B]"
+          className="text-slate-200/90 dark:text-[#0B172F]"
         />
         <circle
           cx={size / 2}
@@ -53,9 +65,15 @@ export function ProgressRing({
           fill="none"
           stroke={strokeColor}
           strokeWidth={strokeWidth}
-          strokeLinecap="round"
+          strokeLinecap="butt"
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
+          style={{
+            filter:
+              tone === 'danger'
+                ? 'drop-shadow(0 0 6px rgba(239, 68, 68, 0.45))'
+                : 'drop-shadow(0 0 6px rgba(56, 189, 248, 0.45))',
+          }}
           className="transition-[stroke-dashoffset] duration-300 ease-out"
         />
       </svg>

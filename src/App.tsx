@@ -87,19 +87,19 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-dvh bg-[#F6F8FB] dark:bg-[#0B101B] text-[#0F172A] dark:text-[#F8FAFC] flex flex-col lg:flex-row transition-colors duration-150">
+    <div className="min-h-dvh system-canvas-bg text-[#0F172A] dark:text-[#F0F7FF] flex flex-col lg:flex-row transition-colors duration-150">
       {/* Desktop Sidebar Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-200/80 dark:border-white/[0.08] bg-white dark:bg-[#0E1525] p-5 justify-between sticky top-0 h-dvh">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-300/80 dark:border-[#38BDF8]/25 bg-white/90 dark:bg-[#050C1B]/95 backdrop-blur-xl p-5 justify-between sticky top-0 h-dvh">
         <div>
           <div className="flex items-center justify-between px-2 mb-6">
-            <span className="font-display text-[20px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+            <span className="font-display text-[20px] font-bold tracking-[0.14em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow whitespace-nowrap shrink-0">
               System
             </span>
             <button
               type="button"
               onClick={() => setTheme(profile.theme === 'dark' ? 'light' : 'dark')}
               aria-label="Toggle color theme"
-              className="w-9 h-9 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#131B2E] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+              className="w-9 h-9 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-slate-50 dark:bg-[#0B172F] text-slate-600 dark:text-[#7DD3FC] hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
             >
               {profile.theme === 'dark' ? (
                 <Sun size={17} strokeWidth={1.75} />
@@ -118,10 +118,10 @@ export default function App() {
                   type="button"
                   onClick={() => setActiveTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full min-h-[44px] px-3.5 rounded-xl flex items-center justify-between gap-3 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+                  className={`w-full min-h-[44px] px-3.5 rounded-[4px] border flex items-center justify-between gap-3 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
                     isActive
-                      ? 'bg-[#3B82F6]/10 text-[#3B82F6]'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-white/[0.05] hover:text-slate-900 dark:hover:text-white'
+                      ? 'border-[#38BDF8]/60 bg-[#2563EB]/10 dark:bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#38BDF8]/10 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-3 whitespace-nowrap">
@@ -129,7 +129,7 @@ export default function App() {
                     <span>{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
-                    <span className="min-w-[20px] h-[20px] px-1.5 rounded-md bg-[#3B82F6] text-white text-[11px] font-bold tabular-nums flex items-center justify-center">
+                    <span className="min-w-[20px] h-[20px] px-1.5 rounded-[3px] bg-[#2563EB] dark:bg-[#0EA5E9] text-white text-[11px] font-bold tabular-nums flex items-center justify-center">
                       {item.badge}
                     </span>
                   )}
@@ -140,7 +140,7 @@ export default function App() {
         </div>
 
         {/* Compact Hunter Summary Card at Sidebar Footer */}
-        <div className="p-4 rounded-2xl border border-slate-200/80 dark:border-white/[0.08] bg-slate-50 dark:bg-[#131B2E]">
+        <div className="p-4 rounded-[4px] border border-slate-300/80 dark:border-[#38BDF8]/25 bg-slate-50 dark:bg-[#071124]">
           <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400 truncate">
             {profile.name}
           </div>
@@ -163,20 +163,20 @@ export default function App() {
           style={{
             paddingTop: `max(env(safe-area-inset-top, 0px), ${profile.topInsetPx ?? 0}px)`,
           }}
-          className="lg:hidden sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/85 dark:bg-[#0B101B]/85 backdrop-blur-xl"
+          className="lg:hidden sticky top-0 z-30 border-b border-slate-300/80 dark:border-[#38BDF8]/30 bg-white/90 dark:bg-[#050C1B]/90 backdrop-blur-xl"
         >
           <div className="min-h-[54px] px-4 py-2 flex items-center justify-between gap-4">
-            <span className="font-display text-[17px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+            <span className="font-display text-[17px] font-bold tracking-[0.06em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow whitespace-nowrap shrink-0">
               {tabTitles[activeTab]}
             </span>
 
-            <div className="flex items-center gap-2.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-2.5 text-[12px] font-medium text-slate-500 dark:text-[#93C5FD] tabular-nums whitespace-nowrap shrink-0">
               <span>
                 {rank} · Lv. {profile.level}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-slate-900 dark:text-white font-semibold">
-                <Flame size={16} strokeWidth={1.75} className="text-[#3B82F6]" />
+              <span className="inline-flex items-center gap-1 text-slate-900 dark:text-[#E0F2FE] font-semibold">
+                <Flame size={16} strokeWidth={1.75} className="text-[#2563EB] dark:text-[#38BDF8]" />
                 <span>{profile.currentStreak}d</span>
               </span>
             </div>
@@ -184,16 +184,16 @@ export default function App() {
         </header>
 
         {/* Desktop Subheader */}
-        <header className="hidden lg:flex h-16 px-8 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/60 dark:bg-[#0B101B]/60 backdrop-blur-md items-center justify-between">
-          <h1 className="font-display text-[20px] font-bold tracking-tight text-slate-900 dark:text-white">
+        <header className="hidden lg:flex h-16 px-8 border-b border-slate-300/80 dark:border-[#38BDF8]/25 bg-white/75 dark:bg-[#050C1B]/80 backdrop-blur-md items-center justify-between">
+          <h1 className="font-display text-[19px] font-bold tracking-[0.08em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow">
             {tabTitles[activeTab]}
           </h1>
-          <div className="flex items-center gap-3 text-[13px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="flex items-center gap-3 text-[13px] text-slate-500 dark:text-[#93C5FD] tabular-nums">
             <span>{rank}</span>
             <span aria-hidden="true">·</span>
             <span>Level {profile.level}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-semibold text-slate-900 dark:text-white">
+            <span className="font-semibold text-slate-900 dark:text-[#E0F2FE]">
               {profile.currentStreak} Day Streak
             </span>
           </div>
@@ -254,7 +254,7 @@ export default function App() {
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#0B101B]/90 backdrop-blur-xl"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-300/80 dark:border-[#38BDF8]/30 bg-white/92 dark:bg-[#050C1B]/95 backdrop-blur-xl"
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
@@ -264,16 +264,22 @@ export default function App() {
               type="button"
               onClick={() => setActiveTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#3B82F6] ${
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#38BDF8] ${
                 isActive
-                  ? 'text-[#3B82F6]'
+                  ? 'text-[#2563EB] dark:text-[#7DD3FC]'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
+              {isActive && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-0 left-3 right-3 h-[2px] bg-gradient-to-r from-transparent via-[#38BDF8] to-transparent"
+                />
+              )}
               <div className="relative">
                 {item.icon}
                 {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-md bg-[#3B82F6] text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-[3px] bg-[#2563EB] dark:bg-[#0EA5E9] text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}

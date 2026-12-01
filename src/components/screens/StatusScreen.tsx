@@ -12,6 +12,7 @@ import {
 } from '@/src/utils/systemMath';
 import { buildSortedLeaderboard } from '@/src/data/mockHunters';
 import { SystemCard } from '@/src/components/ui/SystemCard';
+import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { StatBar } from '@/src/components/ui/StatBar';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
@@ -89,19 +90,21 @@ export function StatusScreen({
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* Hunter Identity & Rank Card */}
       <SystemCard tone="hero">
+        <SystemWindowHeader title="STATUS" />
+
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0 flex-1">
             <ProgressRing value={profile.currentXp} max={xpNeeded} size={76} strokeWidth={6}>
-              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <span className="text-[11px] font-medium text-slate-500 dark:text-[#93C5FD]">
                 Lv.
               </span>
-              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white leading-none">
+              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] leading-none">
                 {profile.level}
               </span>
             </ProgressRing>
 
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="text-[12px] font-medium text-slate-500 dark:text-[#93C5FD]">
                 {rank} · {profile.title}
               </div>
 
@@ -113,7 +116,7 @@ export function StatusScreen({
                     onChange={(e) => setNameInput(e.target.value)}
                     maxLength={18}
                     autoFocus
-                    className="flex-1 min-h-[38px] px-2.5 rounded-xl border border-[#3B82F6] bg-slate-50 dark:bg-[#0B101B] text-[15px] font-semibold text-slate-900 dark:text-white focus-visible:outline-none"
+                    className="flex-1 min-h-[38px] px-2.5 rounded-[4px] border border-[#38BDF8] bg-slate-50 dark:bg-[#040B1A] text-[15px] font-semibold text-slate-900 dark:text-white focus-visible:outline-none"
                   />
                   <ActionButton type="submit" size="sm" variant="primary">
                     <Check size={16} strokeWidth={1.75} />
@@ -121,7 +124,7 @@ export function StatusScreen({
                 </form>
               ) : (
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-white truncate">
+                  <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow truncate">
                     {profile.name}
                   </h1>
                   <button
@@ -131,7 +134,7 @@ export function StatusScreen({
                       setEditingName(true);
                     }}
                     aria-label="Edit hunter name"
-                    className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-white/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                    className="p-1.5 rounded-[4px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#38BDF8]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
                   >
                     <Edit2 size={15} strokeWidth={1.75} />
                   </button>
@@ -141,14 +144,14 @@ export function StatusScreen({
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-white/[0.06] space-y-2.5">
+        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-[#38BDF8]/15 space-y-2.5">
           <StatBar
             value={profile.currentXp}
             max={xpNeeded}
             labelLeft="Level Progression"
             labelRight={`${profile.currentXp.toLocaleString()} / ${xpNeeded.toLocaleString()} XP`}
           />
-          <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-slate-400 tabular-nums">
+          <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-[#93C5FD] tabular-nums">
             <span>Lifetime XP: {profile.totalXpEarned.toLocaleString()}</span>
             <span>
               {nextRank
@@ -278,47 +281,47 @@ export function StatusScreen({
       {/* Personal Highscores */}
       <SystemCard>
         <div className="flex items-center gap-2 mb-4">
-          <Award size={18} strokeWidth={1.75} className="text-[#3B82F6]" />
-          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
+          <Award size={18} strokeWidth={1.75} className="text-[#2563EB] dark:text-[#38BDF8]" />
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-[#F0F7FF]">
             Personal Highscores
           </h2>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06]">
-            <div className="text-[12px] text-slate-500 dark:text-slate-400">Longest Streak</div>
-            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white mt-1">
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[#38BDF8]/20">
+            <div className="text-[12px] text-slate-500 dark:text-[#93C5FD]">Longest Streak</div>
+            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] mt-1">
               {profile.highscores.longestStreak} days
             </div>
           </div>
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06]">
-            <div className="text-[12px] text-slate-500 dark:text-slate-400">Peak Single-Day</div>
-            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white mt-1">
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[#38BDF8]/20">
+            <div className="text-[12px] text-slate-500 dark:text-[#93C5FD]">Peak Single-Day</div>
+            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] mt-1">
               {profile.highscores.highestSingleDayReps.toLocaleString()} reps
             </div>
           </div>
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06]">
-            <div className="text-[12px] text-slate-500 dark:text-slate-400">Lifetime Volume</div>
-            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white mt-1">
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[#38BDF8]/20">
+            <div className="text-[12px] text-slate-500 dark:text-[#93C5FD]">Lifetime Volume</div>
+            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] mt-1">
               {profile.highscores.totalLifetimeReps.toLocaleString()} reps
             </div>
           </div>
-          <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06]">
-            <div className="text-[12px] text-slate-500 dark:text-slate-400">Running Distance</div>
-            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white mt-1">
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[#38BDF8]/20">
+            <div className="text-[12px] text-slate-500 dark:text-[#93C5FD]">Running Distance</div>
+            <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] mt-1">
               {stepsToKm(profile.highscores.totalLifetimeSteps).toFixed(2)} km
             </div>
           </div>
-          <div className="col-span-2 p-3.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] flex items-center justify-between">
+          <div className="col-span-2 p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[#38BDF8]/20 flex items-center justify-between">
             <div>
-              <div className="text-[12px] text-slate-500 dark:text-slate-400">Lifetime Steps</div>
-              <div className="text-[16px] font-bold tabular-nums text-slate-900 dark:text-white mt-0.5">
+              <div className="text-[12px] text-slate-500 dark:text-[#93C5FD]">Lifetime Steps</div>
+              <div className="text-[16px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] mt-0.5">
                 {profile.highscores.totalLifetimeSteps.toLocaleString()} steps
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[12px] text-slate-500 dark:text-slate-400">Association Tier</div>
-              <div className="text-[16px] font-bold tabular-nums text-[#3B82F6] mt-0.5">
+              <div className="text-[12px] text-slate-500 dark:text-[#93C5FD]">Association Tier</div>
+              <div className="text-[16px] font-bold tabular-nums text-[#2563EB] dark:text-[#38BDF8] mt-0.5">
                 Top {Math.max(1, 100 - percentile)}%
               </div>
             </div>

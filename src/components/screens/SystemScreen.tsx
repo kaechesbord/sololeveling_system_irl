@@ -21,7 +21,9 @@ import {
 import { usePWAInstall } from '@/src/hooks/usePWAInstall';
 import { getTargetForVariant } from '@/src/utils/systemMath';
 import { SystemCard } from '@/src/components/ui/SystemCard';
+import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 import { ActionButton } from '@/src/components/ui/ActionButton';
+import { PermissionsHelpCard } from '@/src/components/ui/PermissionsHelpCard';
 
 interface SystemScreenProps {
   state: SystemState;
@@ -94,10 +96,12 @@ export function SystemScreen({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* Smart Reminders Scheduler */}
-      <SystemCard>
+      <SystemCard tone="hero">
+        <SystemWindowHeader title="SYSTEM SETTINGS" />
+
         <div className="flex items-center gap-2 mb-1">
-          <Bell size={18} strokeWidth={1.75} className="text-[#3B82F6]" />
-          <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
+          <Bell size={18} strokeWidth={1.75} className="text-[#2563EB] dark:text-[#38BDF8]" />
+          <h2 className="text-[16px] font-bold text-slate-900 dark:text-[#F0F7FF]">
             System Reminders
           </h2>
         </div>
@@ -106,7 +110,7 @@ export function SystemScreen({
         </p>
 
         {/* Push Permission & PWA Install Bar */}
-        <div className="mb-4 p-3 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+        <div className="mb-4 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[#38BDF8]/25 flex flex-wrap items-center justify-between gap-2.5">
           <div className="min-w-0">
             <div className="text-[12px] font-semibold text-slate-900 dark:text-white">
               {pushPermission === 'granted'
@@ -449,6 +453,11 @@ export function SystemScreen({
           </div>
         </div>
       </SystemCard>
+      {/* Step-by-Step Phone & OS Permissions Help Tool */}
+      <PermissionsHelpCard
+        pushPermission={pushPermission}
+        onEnablePush={onEnablePush}
+      />
     </div>
   );
 }

@@ -21,6 +21,7 @@ import {
   getXpNeededForNextLevel,
 } from '@/src/utils/systemMath';
 import { SystemCard } from '@/src/components/ui/SystemCard';
+import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { StatBar } from '@/src/components/ui/StatBar';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
@@ -117,8 +118,25 @@ export function QuestScreen({
 
   return (
     <div className="space-y-4">
-      {/* Modern Hero Card with Completion Ring & Live Midnight Countdown */}
+      {/* Holographic QUEST INFO Hero Window */}
       <SystemCard tone={isEveningWarning ? 'danger' : 'hero'} padding="lg">
+        <SystemWindowHeader
+          title="QUEST INFO"
+          tone={isEveningWarning ? 'danger' : 'accent'}
+          rightSlot={
+            !dailyQuest.dailyClearClaimed ? (
+              <button
+                type="button"
+                onClick={onShuffleRotation}
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[#2563EB]/40 dark:border-[#38BDF8]/40 bg-white dark:bg-[#0B172F] text-[12px] font-semibold text-slate-800 dark:text-[#BAE6FD] hover:border-[#38BDF8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+              >
+                <Shuffle size={14} strokeWidth={1.75} />
+                <span className="whitespace-nowrap">Rotate Split</span>
+              </button>
+            ) : undefined
+          }
+        />
+
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 min-w-0">
             <ProgressRing
@@ -128,18 +146,18 @@ export function QuestScreen({
               strokeWidth={7}
               tone={isEveningWarning ? 'danger' : 'accent'}
             >
-              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white leading-none">
+              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] leading-none">
                 {completedCount}/4
               </span>
-              <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-1">
-                Quests
+              <span className="text-[10px] font-medium text-slate-500 dark:text-[#93C5FD] mt-1">
+                GOAL
               </span>
             </ProgressRing>
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-[12px] font-medium">
                 {dailyQuest.dailyClearClaimed ? (
-                  <span className="inline-flex items-center gap-1.5 text-[#3B82F6]">
+                  <span className="inline-flex items-center gap-1.5 text-[#2563EB] dark:text-[#7DD3FC]">
                     <CheckCircle2 size={15} strokeWidth={1.75} />
                     <span>Daily Quest: Cleared</span>
                   </span>
@@ -149,7 +167,9 @@ export function QuestScreen({
                     <span>Warning: Incomplete Quest</span>
                   </span>
                 ) : (
-                  <span className="text-[#3B82F6]">Daily Quest: Active</span>
+                  <span className="text-[#2563EB] dark:text-[#7DD3FC]">
+                    [Daily Quest: Strength Training has arrived.]
+                  </span>
                 )}
                 <span aria-hidden="true" className="text-slate-400">
                   ·
@@ -159,46 +179,35 @@ export function QuestScreen({
                 </span>
               </div>
 
-              <h1 className="text-[22px] sm:text-[24px] font-bold tracking-tight text-slate-900 dark:text-white mt-0.5">
+              <h1 className="text-[22px] sm:text-[24px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow mt-0.5">
                 Full-Body Conditioning
               </h1>
-              <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mt-0.5">
                 Push · Pull &amp; Posterior · Legs &amp; Core · Running
               </p>
             </div>
           </div>
 
-          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-200/80 dark:border-white/[0.06] shrink-0">
+          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-200/80 dark:border-[#38BDF8]/15 shrink-0">
             <div className="text-left sm:text-right">
-              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-[#93C5FD]">
                 <Clock size={14} strokeWidth={1.75} />
                 <span>Midnight Reset</span>
               </div>
               <div
                 className={`text-[18px] font-mono-tabular font-semibold mt-0.5 ${
                   isEveningWarning
-                    ? 'text-[#EF4444]'
-                    : 'text-slate-900 dark:text-white'
+                    ? 'text-[#EF4444] dark:system-text-danger-glow'
+                    : 'text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow'
                 }`}
               >
                 {countdown.hours}:{countdown.minutes}:{countdown.seconds}
               </div>
             </div>
-
-            {!dailyQuest.dailyClearClaimed && (
-              <button
-                type="button"
-                onClick={onShuffleRotation}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#1B263B] text-[12px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#24324D] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
-              >
-                <Shuffle size={14} strokeWidth={1.75} />
-                <span>Rotate Split</span>
-              </button>
-            )}
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-white/[0.06]">
+        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-[#38BDF8]/15">
           <StatBar
             value={profile.currentXp}
             max={xpNeeded}
@@ -207,12 +216,19 @@ export function QuestScreen({
             labelRight={`${profile.currentXp.toLocaleString()} / ${xpNeeded.toLocaleString()} XP`}
             ariaLabel="Hunter level XP progress"
           />
-          <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-slate-400 mt-2 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500 dark:text-[#93C5FD] mt-2 tabular-nums">
             <span>
               Streak: {profile.currentStreak}d ({multiplier.toFixed(2)}x XP)
             </span>
             <span>Clear Bonus: +{potentialClearXp} XP</span>
           </div>
+
+          {!dailyQuest.dailyClearClaimed && (
+            <p className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-[#38BDF8]/15 text-[11px] text-slate-500 dark:text-slate-300/80 text-center">
+              WARNING: Failure to complete the daily quest may result in a{' '}
+              <span className="font-semibold text-[#DC2626] dark:text-[#F87171]">penalty</span>.
+            </p>
+          )}
         </div>
       </SystemCard>
 

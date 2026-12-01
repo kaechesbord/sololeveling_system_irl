@@ -3,6 +3,7 @@ import { Search, Trophy, UserCheck, UserPlus } from 'lucide-react';
 import { HunterRank, SystemState } from '@/src/types/system';
 import { buildSortedLeaderboard } from '@/src/data/mockHunters';
 import { SystemCard } from '@/src/components/ui/SystemCard';
+import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 
 interface RankingsScreenProps {
   state: SystemState;
@@ -48,23 +49,25 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
   return (
     <div className="space-y-4">
       <SystemCard tone="hero">
+        <SystemWindowHeader title="ASSOCIATION RANKINGS" />
+
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-xl bg-[#3B82F6]/10 border border-[#3B82F6]/30 text-[#3B82F6] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-[4px] bg-[#2563EB]/10 dark:bg-[#38BDF8]/10 border border-[#2563EB]/30 dark:border-[#38BDF8]/35 text-[#2563EB] dark:text-[#7DD3FC] flex items-center justify-center shrink-0">
               <Trophy size={20} strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
+              <div className="text-[12px] font-medium text-slate-500 dark:text-[#93C5FD]">
                 Hunter Association Standing
               </div>
-              <div className="text-[20px] font-bold tabular-nums text-slate-900 dark:text-white">
+              <div className="text-[20px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow">
                 Rank #{userPosition} of {entries.length}
               </div>
             </div>
           </div>
 
           <div className="text-right shrink-0 tabular-nums">
-            <div className="text-[15px] font-bold text-[#3B82F6]">
+            <div className="text-[15px] font-bold text-[#2563EB] dark:text-[#38BDF8]">
               Top {Math.max(1, 100 - percentile)}%
             </div>
             <div className="text-[12px] text-slate-500 dark:text-slate-400">

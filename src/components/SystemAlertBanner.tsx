@@ -1,6 +1,8 @@
 import React from 'react';
-import { AlertTriangle, Bell, CheckCircle2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { SystemAlert } from '@/src/types/system';
+import { SystemCard } from '@/src/components/ui/SystemCard';
+import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 
 interface SystemAlertBannerProps {
   alerts: SystemAlert[];
@@ -11,48 +13,41 @@ export function SystemAlertBanner({ alerts, onDismiss }: SystemAlertBannerProps)
   if (alerts.length === 0) return null;
 
   const latest = alerts[0];
-
-  const toneBorder =
-    latest.tone === 'warning'
-      ? 'border-[#EF4444]/40 bg-[#FEF2F2] dark:bg-[#1E1520]'
-      : latest.tone === 'success'
-        ? 'border-[#3B82F6]/40 bg-[#EFF6FF] dark:bg-[#131B2E]'
-        : 'border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E]';
-
-  const iconColor = latest.tone === 'warning' ? 'text-[#EF4444]' : 'text-[#3B82F6]';
+  const isWarning = latest.tone === 'warning';
 
   return (
-    <div className="mb-4">
-      <div
-        role="status"
-        className={`rounded-2xl border p-4 flex items-start gap-3 shadow-xs dark:shadow-none transition-all duration-150 ${toneBorder}`}
-      >
-        <div className={`mt-0.5 shrink-0 ${iconColor}`}>
-          {latest.tone === 'warning' ? (
-            <AlertTriangle size={18} strokeWidth={1.75} />
-          ) : latest.tone === 'success' ? (
-            <CheckCircle2 size={18} strokeWidth={1.75} />
-          ) : (
-            <Bell size={18} strokeWidth={1.75} />
-          )}
-        </div>
-        <div className="flex-1 min-w-0">
-          <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+    <div className="mb-4" role="status">
+      <SystemCard tone={isWarning ? 'danger' : 'accent'} padding="sm">
+        <SystemWindowHeader
+          title="NOTIFICATION"
+          tone={isWarning ? 'danger' : 'accent'}
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => onDismiss(latest.id)}
+              aria-label="Dismiss notification"
+              className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center rounded-[4px] border border-slate-300/70 dark:border-[#38BDF8]/25 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[#38BDF8]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+            >
+              <X size={16} strokeWidth={1.75} />
+            </button>
+          }
+        />
+
+        <div className="px-1">
+          <div
+            className={`text-[14px] font-bold ${
+              isWarning
+                ? 'text-[#DC2626] dark:text-[#FCA5A5]'
+                : 'text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow'
+            }`}
+          >
             {latest.title}
           </div>
-          <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
+          <p className="text-[13px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
             {latest.message}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => onDismiss(latest.id)}
-          aria-label="Dismiss notification"
-          className="min-h-[32px] min-w-[32px] -mr-1 -mt-1 inline-flex items-center justify-center rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
-        >
-          <X size={18} strokeWidth={1.75} />
-        </button>
-      </div>
+      </SystemCard>
     </div>
   );
 }

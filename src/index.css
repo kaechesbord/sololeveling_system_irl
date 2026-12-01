@@ -10,13 +10,13 @@
 
   html {
     font-family: var(--font-sans);
-    background-color: #F6F8FB;
+    background-color: #F2F6FC;
     color: #0F172A;
   }
 
   html.dark {
-    background-color: #0B101B;
-    color: #F8FAFC;
+    background-color: #040914;
+    color: #F0F7FF;
   }
 
   body {
@@ -39,6 +39,65 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Solo Leveling System Holographic Surfaces */
+.system-canvas-bg {
+  background-color: #F2F6FC;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(37, 99, 235, 0.08), transparent 52%),
+    linear-gradient(to right, rgba(37, 99, 235, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(37, 99, 235, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 40px 40px, 40px 40px;
+}
+
+.dark .system-canvas-bg {
+  background-color: #040914;
+  background-image:
+    radial-gradient(circle at 50% -10%, rgba(37, 99, 235, 0.24), transparent 55%),
+    radial-gradient(circle at 85% 90%, rgba(14, 165, 233, 0.12), transparent 45%),
+    linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 44px 44px, 44px 44px;
+}
+
+.dark .system-text-glow {
+  text-shadow: 0 0 14px rgba(56, 189, 248, 0.48), 0 0 2px rgba(186, 230, 253, 0.4);
+}
+
+.dark .system-text-danger-glow {
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.5);
+}
+
+.system-scanlines {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgba(56, 189, 248, 0.03) 0px,
+    rgba(56, 189, 248, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+@keyframes system-energy-sweep {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.7;
+  }
+  100% {
+    transform: translateX(220%);
+    opacity: 0;
+  }
+}
+
+.system-rail-sweep {
+  animation: system-energy-sweep 6.5s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 .system-scroll::-webkit-scrollbar {
   width: 5px;
   height: 5px;
@@ -49,12 +108,12 @@
 }
 
 .system-scroll::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.25);
-  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 2px;
 }
 
 .dark .system-scroll::-webkit-scrollbar-thumb {
-  background: rgba(51, 65, 85, 0.75);
+  background: rgba(56, 189, 248, 0.3);
 }
 
 @media (prefers-reduced-motion: reduce) {
