@@ -22,6 +22,8 @@ export default function App() {
   const {
     state,
     alerts,
+    pushPermission,
+    enablePushNotifications,
     dismissAlert,
     logSlot,
     swapSlotVariant,
@@ -225,6 +227,8 @@ export default function App() {
           {activeTab === 'system' && (
             <SystemScreen
               state={state}
+              pushPermission={pushPermission}
+              onEnablePush={enablePushNotifications}
               onUpdateReminder={updateReminder}
               onPreviewReminder={previewReminder}
               onSetDifficulty={setDifficulty}

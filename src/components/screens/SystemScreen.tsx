@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Bell,
+  Download,
   Moon,
   RotateCcw,
   Sliders,
@@ -13,12 +14,19 @@ import {
   SystemState,
   ThemeMode,
 } from '@/src/types/system';
+import {
+  isNativeNotificationPlatform,
+  PushPermissionState,
+} from '@/src/utils/notifications';
+import { usePWAInstall } from '@/src/hooks/usePWAInstall';
 import { getTargetForVariant } from '@/src/utils/systemMath';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 
 interface SystemScreenProps {
   state: SystemState;
+  pushPermission: PushPermissionState;
+  onEnablePush: () => void;
   onUpdateReminder: (
     id: ReminderSchedule['id'],
     patch: Partial<ReminderSchedule>
@@ -36,6 +44,8 @@ interface SystemScreenProps {
 
 export function SystemScreen({
   state,
+  pushPermission,
+  onEnablePush,
   onUpdateReminder,
   onPreviewReminder,
   onSetDifficulty,
@@ -48,6 +58,7 @@ export function SystemScreen({
   onResetProfile,
 }: SystemScreenProps) {
   const [confirmReset, setConfirmReset] = useState(false);
+  const { isInstallable, isInstalled, install } = usePWAInstall();
   const { profile, dailyQuest, simulatedEveningWarning } = state;
 
   const remainingCount = Object.values(dailyQuest.slots).filter(
@@ -90,9 +101,51 @@ export function SystemScreen({
             System Reminders
           </h2>
         </div>
-        <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-4">
-          Configure 3 daily checkpoints to protect your active streak.
+        <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
+          Configure 3 daily checkpoints delivered as device push notifications.
         </p>
+
+        {/* Push Permission & PWA Install Bar */}
+        <div className="mb-4 p-3 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
+            <div className="text-[12px] font-semibold text-slate-900 dark:text-white">
+              {pushPermission === 'granted'
+                ? isNativeNotificationPlatform()
+                  ? 'Native Alarms Active'
+                  : 'Push Notifications Active'
+                : pushPermission === 'denied'
+                  ? 'Notifications Denied'
+                  : pushPermission === 'unsupported'
+                    ? 'In-App Alerts Only'
+                    : 'Device Push Notifications'}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
+              {pushPermission === 'granted'
+                ? isNativeNotificationPlatform()
+                  ? 'Repeating daily reminders fire even when app is closed'
+                  : 'Delivers to Android & desktop notification shade'
+                : pushPermission === 'denied'
+                  ? isNativeNotificationPlatform()
+                    ? 'Allow notifications in Android App Settings'
+                    : 'Allow notifications in browser site settings'
+                  : 'Enable OS push alerts for scheduled check-ins'}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {pushPermission !== 'granted' && pushPermission !== 'unsupported' && (
+              <ActionButton size="sm" variant="primary" onClick={onEnablePush}>
+                Enable Push
+              </ActionButton>
+            )}
+            {!isNativeNotificationPlatform() && isInstallable && !isInstalled && (
+              <ActionButton size="sm" variant="secondary" onClick={install}>
+                <Download size={15} strokeWidth={1.75} />
+                <span>Install App</span>
+              </ActionButton>
+            )}
+          </div>
+        </div>
 
         <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06]">
           {profile.reminders.map((reminder) => (
@@ -142,7 +195,7 @@ export function SystemScreen({
                   disabled={!reminder.enabled}
                   onClick={() => onPreviewReminder(reminder.id)}
                 >
-                  Preview Alert
+                  Send Push Test
                 </ActionButton>
               </div>
             </div>

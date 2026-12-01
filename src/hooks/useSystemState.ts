@@ -24,8 +24,20 @@ import {
   getYesterdayDateKey,
   MAX_SYSTEM_STONES,
 } from '@/src/utils/systemMath';
+import {
+  dispatchPushNotification,
+  getPushPermissionState,
+  isNativeNotificationPlatform,
+  PushPermissionState,
+  registerNotificationServiceWorker,
+  requestPushPermission,
+  scheduleNativeTestNotification,
+  syncNativeDailyReminders,
+  syncPushPermissionState,
+} from '@/src/utils/notifications';
 
 const STORAGE_KEY = 'arise_system_state_v2';
+const NOTIFIED_STORAGE_KEY = 'arise_notified_reminders_v1';
 
 function createDailyQuestForDate(
   dateKey: string,
@@ -224,6 +236,9 @@ export function useSystemState() {
   const [alerts, setAlerts] = useState<SystemAlert[]>(() =>
     loaded.initialAlert ? [loaded.initialAlert] : []
   );
+  const [pushPermission, setPushPermission] = useState<PushPermissionState>(() =>
+    getPushPermissionState()
+  );
 
   const pushAlert = useCallback((alert: Omit<SystemAlert, 'id'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -232,6 +247,64 @@ export function useSystemState() {
 
   const dismissAlert = useCallback((id: string) => {
     setAlerts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const enablePushNotifications = useCallback(async () => {
+    const nextPerm = await requestPushPermission();
+    setPushPermission(nextPerm);
+    if (nextPerm === 'granted') {
+      if (isNativeNotificationPlatform()) {
+        await syncNativeDailyReminders(state.profile.reminders);
+        await scheduleNativeTestNotification({
+          title: 'System Push Alerts Active',
+          body: 'Daily Morning, Midday, and Evening reminders are now scheduled.',
+          delayMs: 1500,
+        });
+      } else {
+        await dispatchPushNotification({
+          title: 'System Push Alerts Active',
+          body: 'Morning, midday, and evening quest reminders will appear as push notifications.',
+          tag: 'system-push-enabled',
+        });
+      }
+      pushAlert({
+        tone: 'success',
+        title: 'Push Notifications Enabled',
+        message: isNativeNotificationPlatform()
+          ? 'Daily quest reminders are scheduled natively with Doze bypass.'
+          : 'Daily quest alerts will now deliver as device push notifications.',
+      });
+    } else if (nextPerm === 'denied') {
+      pushAlert({
+        tone: 'warning',
+        title: 'Notification Permission Denied',
+        message: isNativeNotificationPlatform()
+          ? 'Allow notifications for Solo System in Android App Settings to receive reminders.'
+          : 'Enable notifications in your browser site settings to receive push alerts.',
+      });
+    }
+    return nextPerm;
+  }, [pushAlert, state.profile.reminders]);
+
+  useEffect(() => {
+    let mounted = true;
+    if (isNativeNotificationPlatform()) {
+      syncPushPermissionState().then((perm) => {
+        if (!mounted) return;
+        setPushPermission(perm);
+        if (perm === 'granted') {
+          syncNativeDailyReminders(state.profile.reminders);
+        }
+      });
+    } else {
+      registerNotificationServiceWorker();
+      setPushPermission(getPushPermissionState());
+    }
+    return () => {
+      mounted = false;
+    };
+    // Run initialization once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -246,18 +319,89 @@ export function useSystemState() {
 
   useEffect(() => {
     const timer = window.setInterval(() => {
-      const today = getLocalDateKey();
+      const now = new Date();
+      const today = getLocalDateKey(now);
+
       setState((prev) => {
         if (prev.dailyQuest.dateKey === today) return prev;
         const { nextState, rolloverAlert } = processDayRollover(prev, today);
         if (rolloverAlert) {
           setAlerts((curr) => [rolloverAlert, ...curr].slice(0, 3));
+          dispatchPushNotification({
+            title: rolloverAlert.title,
+            body: rolloverAlert.message,
+            tag: `rollover-${today}`,
+            urgent: rolloverAlert.tone === 'warning',
+          });
         }
         return nextState;
       });
+
+      // On native Capacitor builds, OS AlarmManager handles daily scheduled reminders in the background
+      if (isNativeNotificationPlatform()) {
+        return;
+      }
+
+      // Web fallback: check scheduled Morning / Midday / Evening reminders against current HH:mm
+      const currentHm = `${String(now.getHours()).padStart(2, '0')}:${String(
+        now.getMinutes()
+      ).padStart(2, '0')}`;
+
+      let sentMap: Record<string, boolean> = {};
+      try {
+        const rawSent = localStorage.getItem(NOTIFIED_STORAGE_KEY);
+        if (rawSent) sentMap = JSON.parse(rawSent) as Record<string, boolean>;
+      } catch {
+        sentMap = {};
+      }
+
+      const remaining = Object.values(state.dailyQuest.slots).filter(
+        (s) => s.completedValue < s.targetValue
+      ).length;
+      const countdown = getCountdownToMidnight(now);
+
+      state.profile.reminders.forEach((reminder) => {
+        if (!reminder.enabled || reminder.time !== currentHm) return;
+        const fireKey = `${today}:${reminder.id}`;
+        if (sentMap[fireKey]) return;
+
+        sentMap[fireKey] = true;
+        try {
+          localStorage.setItem(NOTIFIED_STORAGE_KEY, JSON.stringify(sentMap));
+        } catch {
+          // Ignore storage quota errors
+        }
+
+        let title = reminder.label;
+        let message = '';
+        let urgent = false;
+
+        if (reminder.id === 'morning') {
+          message = 'System Alert: New Daily Quest issued.';
+        } else if (reminder.id === 'midday') {
+          message =
+            remaining === 0
+              ? 'Progress check: All 4 exercises complete. Ready to claim.'
+              : `Progress check: ${remaining}/4 exercises remaining.`;
+        } else {
+          urgent = remaining > 0;
+          message =
+            remaining === 0
+              ? 'Daily Quest secured ahead of midnight expiration.'
+              : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
+        }
+
+        pushAlert({ tone: urgent ? 'warning' : 'info', title, message });
+        dispatchPushNotification({
+          title,
+          body: message,
+          tag: `reminder-${reminder.id}`,
+          urgent,
+        });
+      });
     }, 15000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [pushAlert, state.dailyQuest.slots, state.profile.reminders]);
 
   const logSlot = useCallback(
     (slot: ExerciseSlot, delta: number) => {
@@ -677,7 +821,11 @@ export function useSystemState() {
   }, []);
 
   const updateReminder = useCallback(
-    (id: ReminderSchedule['id'], patch: Partial<ReminderSchedule>) => {
+    async (id: ReminderSchedule['id'], patch: Partial<ReminderSchedule>) => {
+      const nextReminders = state.profile.reminders.map((r) =>
+        r.id === id ? { ...r, ...patch } : r
+      );
+
       setState((prev) => ({
         ...prev,
         profile: {
@@ -685,8 +833,26 @@ export function useSystemState() {
           reminders: prev.profile.reminders.map((r) => (r.id === id ? { ...r, ...patch } : r)),
         },
       }));
+
+      if (isNativeNotificationPlatform()) {
+        let perm = await syncPushPermissionState();
+        if (patch.enabled === true && perm !== 'granted') {
+          perm = await requestPushPermission();
+        }
+        setPushPermission(perm);
+
+        if (perm === 'granted') {
+          await syncNativeDailyReminders(nextReminders);
+        } else if (patch.enabled === true && perm === 'denied') {
+          pushAlert({
+            tone: 'warning',
+            title: 'Notification Permission Denied',
+            message: 'Allow notifications in Android App Settings to schedule daily reminders.',
+          });
+        }
+      }
     },
-    []
+    [pushAlert, state.profile.reminders]
   );
 
   const previewReminder = useCallback(
@@ -717,21 +883,48 @@ export function useSystemState() {
             : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
       }
 
+      if (isNativeNotificationPlatform()) {
+        let perm = await syncPushPermissionState();
+        if (perm !== 'granted') {
+          perm = await requestPushPermission();
+          setPushPermission(perm);
+        }
+
+        if (perm === 'granted') {
+          await scheduleNativeTestNotification({
+            title,
+            body: message,
+            delayMs: 3500,
+          });
+          pushAlert({
+            tone,
+            title: `${title} Scheduled`,
+            message: 'Native push test scheduled for 3.5 seconds from now. You can minimize or lock the screen.',
+          });
+        } else {
+          pushAlert({
+            tone: 'warning',
+            title: 'Notification Permission Denied',
+            message: 'Grant notification permission in Android settings to test native push alerts.',
+          });
+        }
+        return;
+      }
+
       pushAlert({ tone, title, message });
 
-      if (typeof window !== 'undefined' && 'Notification' in window) {
-        try {
-          if (Notification.permission === 'granted') {
-            new Notification(title, { body: message });
-          } else if (Notification.permission !== 'denied') {
-            const perm = await Notification.requestPermission();
-            if (perm === 'granted') {
-              new Notification(title, { body: message });
-            }
-          }
-        } catch {
-          // Ignore browser notification restrictions inside iframes
-        }
+      let perm = getPushPermissionState();
+      if (perm === 'default') {
+        perm = await requestPushPermission();
+        setPushPermission(perm);
+      }
+      if (perm === 'granted') {
+        await dispatchPushNotification({
+          title,
+          body: message,
+          tag: `system-preview-${id}`,
+          urgent: tone === 'warning',
+        });
       }
     },
     [pushAlert, state.dailyQuest.slots]
@@ -796,6 +989,8 @@ export function useSystemState() {
   return {
     state,
     alerts,
+    pushPermission,
+    enablePushNotifications,
     dismissAlert,
     pushAlert,
     logSlot,
