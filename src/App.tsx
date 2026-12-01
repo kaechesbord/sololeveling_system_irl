@@ -54,7 +54,7 @@ export default function App() {
   }[] = [
     {
       id: 'quest',
-      label: 'Quest',
+      label: 'Quest haris edition',
       icon: <CheckSquare size={20} strokeWidth={1.75} />,
     },
     {
