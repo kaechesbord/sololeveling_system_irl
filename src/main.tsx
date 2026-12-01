@@ -10,7 +10,7 @@ CapacitorUpdater.notifyAppReady();
 async function checkForUpdates() {
   try {
     // Zamijeni TVOJE_IME i IME_REPOZITORIJA sa svojim podacima sa GitHuba
-    const res = await fetch('https://api.github.com/repos/TVOJE_IME/IME_REPOZITORIJA/releases/latest');
+    const res = await fetch('https://api.github.com/repos/kaechesbord/sololeveling_system_irl/releases/latest');
     const data = await res.json();
     const latestVersion = data.tag_name; // npr. "v1.0.1"
     const zipAsset = data.assets?.find((a: any) => a.name === 'dist.zip');
