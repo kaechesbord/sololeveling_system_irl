@@ -33,6 +33,7 @@ export default function App() {
     setPreferPlankOverRun,
     setDifficulty,
     setTheme,
+    setTopInsetPx,
     updateHunterName,
     toggleFriend,
     updateReminder,
@@ -153,21 +154,28 @@ export default function App() {
 
       {/* Main Content Column */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Mobile Sticky Compact Header (52px) */}
-        <header className="lg:hidden sticky top-0 z-30 h-[52px] px-4 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/85 dark:bg-[#0B101B]/85 backdrop-blur-xl flex items-center justify-between gap-4">
-          <span className="font-display text-[17px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
-            {tabTitles[activeTab]}
-          </span>
+        {/* Mobile Sticky Compact Header (adapts to device status bar / safe area) */}
+        <header
+          style={{
+            paddingTop: `max(env(safe-area-inset-top, 0px), ${profile.topInsetPx ?? 0}px)`,
+          }}
+          className="lg:hidden sticky top-0 z-30 border-b border-slate-200/80 dark:border-white/[0.08] bg-white/85 dark:bg-[#0B101B]/85 backdrop-blur-xl"
+        >
+          <div className="min-h-[54px] px-4 py-2 flex items-center justify-between gap-4">
+            <span className="font-display text-[17px] font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
+              {tabTitles[activeTab]}
+            </span>
 
-          <div className="flex items-center gap-2.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
-            <span>
-              {rank} · Lv. {profile.level}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 text-slate-900 dark:text-white font-semibold">
-              <Flame size={16} strokeWidth={1.75} className="text-[#3B82F6]" />
-              <span>{profile.currentStreak}d</span>
-            </span>
+            <div className="flex items-center gap-2.5 text-[12px] font-medium text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap shrink-0">
+              <span>
+                {rank} · Lv. {profile.level}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-1 text-slate-900 dark:text-white font-semibold">
+                <Flame size={16} strokeWidth={1.75} className="text-[#3B82F6]" />
+                <span>{profile.currentStreak}d</span>
+              </span>
+            </div>
           </div>
         </header>
 
@@ -188,7 +196,7 @@ export default function App() {
         </header>
 
         {/* Scrollable Workspace */}
-        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-10">
           <SystemAlertBanner alerts={alerts} onDismiss={dismissAlert} />
 
           {activeTab === 'quest' && (
@@ -223,6 +231,7 @@ export default function App() {
               onToggleKneePushups={toggleKneePushups}
               onSetPreferPlankOverRun={setPreferPlankOverRun}
               onSetTheme={setTheme}
+              onSetTopInsetPx={setTopInsetPx}
               onToggleEveningWarning={toggleSimulatedEveningWarning}
               onSimulateRollover={simulateDayRollover}
               onResetProfile={resetSystemProfile}
@@ -231,10 +240,13 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom 4-Tab Navigation Bar (64px) */}
+      {/* Mobile Bottom 4-Tab Navigation Bar (adapts to device bottom safe area) */}
       <nav
         aria-label="Primary navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 h-[64px] grid grid-cols-4 border-t border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#0B101B]/90 backdrop-blur-xl"
+        style={{
+          paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        }}
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-200/80 dark:border-white/[0.08] bg-white/90 dark:bg-[#0B101B]/90 backdrop-blur-xl"
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;

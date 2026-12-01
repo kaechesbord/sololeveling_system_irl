@@ -28,6 +28,7 @@ interface SystemScreenProps {
   onToggleKneePushups: () => void;
   onSetPreferPlankOverRun: (preferPlank: boolean) => void;
   onSetTheme: (theme: ThemeMode) => void;
+  onSetTopInsetPx: (px: number) => void;
   onToggleEveningWarning: () => void;
   onSimulateRollover: (mode: 'cleared' | 'missed') => void;
   onResetProfile: () => void;
@@ -41,6 +42,7 @@ export function SystemScreen({
   onToggleKneePushups,
   onSetPreferPlankOverRun,
   onSetTheme,
+  onSetTopInsetPx,
   onToggleEveningWarning,
   onSimulateRollover,
   onResetProfile,
@@ -280,6 +282,40 @@ export function SystemScreen({
             <Sun size={17} strokeWidth={1.75} />
             <span>Crisp Light</span>
           </button>
+        </div>
+
+        <div className="mt-4 pt-3.5 border-t border-slate-200/80 dark:border-white/[0.06]">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                Mobile Header Clearance
+              </div>
+              <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                Extra top offset if phone status bar overlaps header
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-4 gap-1.5">
+            {[
+              { label: 'Auto', px: 0 },
+              { label: '+24px', px: 24 },
+              { label: '+36px', px: 36 },
+              { label: '+48px', px: 48 },
+            ].map((opt) => (
+              <button
+                key={opt.px}
+                type="button"
+                onClick={() => onSetTopInsetPx(opt.px)}
+                className={`min-h-[38px] px-2 rounded-xl border text-[12px] font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+                  (profile.topInsetPx ?? 0) === opt.px
+                    ? 'bg-[#3B82F6] border-[#3B82F6] text-white'
+                    : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
       </SystemCard>
 

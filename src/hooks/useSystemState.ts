@@ -88,6 +88,7 @@ function createInitialState(): SystemState {
       useKneePushups: false,
       preferPlankOverRun: false,
       theme: 'dark',
+      topInsetPx: 0,
       highscores: {
         longestStreak: 0,
         highestSingleDayReps: 0,
@@ -208,6 +209,7 @@ function loadInitialState(): { state: SystemState; initialAlert: SystemAlert | n
     if (!parsed?.profile || !parsed?.dailyQuest?.slots) {
       return { state: fallback, initialAlert: null };
     }
+    parsed.profile.topInsetPx = parsed.profile.topInsetPx ?? 0;
     const today = getLocalDateKey();
     const { nextState, rolloverAlert } = processDayRollover(parsed, today);
     return { state: nextState, initialAlert: rolloverAlert };
@@ -645,6 +647,13 @@ export function useSystemState() {
     }));
   }, []);
 
+  const setTopInsetPx = useCallback((topInsetPx: number) => {
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, topInsetPx },
+    }));
+  }, []);
+
   const updateHunterName = useCallback((name: string) => {
     const trimmed = name.trim().slice(0, 18);
     if (!trimmed) return;
@@ -799,6 +808,7 @@ export function useSystemState() {
     setPreferPlankOverRun,
     setDifficulty,
     setTheme,
+    setTopInsetPx,
     updateHunterName,
     toggleFriend,
     updateReminder,

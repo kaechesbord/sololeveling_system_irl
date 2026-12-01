@@ -114,6 +114,7 @@ export interface HunterProfile {
   useKneePushups: boolean;
   preferPlankOverRun: boolean;
   theme: ThemeMode;
+  topInsetPx: number;
   highscores: Highscores;
   reminders: ReminderSchedule[];
   friendIds: string[];
