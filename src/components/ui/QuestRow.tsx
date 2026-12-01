@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowLeftRight, Check, Minus, Plus } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeftRight, Check, Minus, Plus, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
   ExerciseCatalogItem,
   ExerciseSlot,
@@ -14,35 +14,69 @@ import { SystemCard } from '@/src/components/ui/SystemCard';
 interface QuestRowProps {
   slotProgress: SlotProgress;
   catalogItem: ExerciseCatalogItem;
+  defaultTargetValue: number;
   icon: React.ReactNode;
   locked?: boolean;
   onLog: (slot: ExerciseSlot, delta: number) => void;
+  onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
+  onUpdateTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
   onSwapVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
 }
 
 export function QuestRow({
   slotProgress,
   catalogItem,
+  defaultTargetValue,
   icon,
   locked = false,
   onLog,
+  onSetSlotValue,
+  onUpdateTarget,
   onSwapVariant,
 }: QuestRowProps) {
   const [customOpen, setCustomOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [customValue, setCustomValue] = useState('');
+  const [targetInput, setTargetInput] = useState(String(slotProgress.targetValue));
+  const [loggedInput, setLoggedInput] = useState(String(slotProgress.completedValue));
+
+  useEffect(() => {
+    setTargetInput(String(slotProgress.targetValue));
+  }, [slotProgress.targetValue]);
+
+  useEffect(() => {
+    setLoggedInput(String(slotProgress.completedValue));
+  }, [slotProgress.completedValue]);
 
   const isComplete = slotProgress.completedValue >= slotProgress.targetValue;
+  const isCustomTarget = slotProgress.targetValue !== defaultTargetValue;
   const variants = getVariantsForSlot(slotProgress.slot);
   const slotMeta = SLOT_METADATA[slotProgress.slot];
 
-  const handleCustomSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const smallStep = catalogItem.unit === 's' ? 5 : 1;
+  const largeStep = catalogItem.unit === 's' ? 15 : 5;
+
+  const handleCustomDelta = (sign: 1 | -1) => {
     const parsed = Number(customValue);
     if (!Number.isFinite(parsed) || parsed <= 0) return;
-    onLog(slotProgress.slot, parsed);
+    onLog(slotProgress.slot, sign * parsed);
     setCustomValue('');
     setCustomOpen(false);
+  };
+
+  const handleTargetSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(targetInput);
+    if (!Number.isFinite(parsed) || parsed < 1) return;
+    onUpdateTarget(slotProgress.slot, parsed);
+  };
+
+  const handleLoggedExactSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(loggedInput);
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    onSetSlotValue(slotProgress.slot, parsed);
   };
 
   return (
@@ -77,15 +111,34 @@ export function QuestRow({
               / {slotProgress.targetValue.toLocaleString()} {catalogItem.unit}
             </span>
           </div>
-          {!locked && variants.length > 1 && (
-            <button
-              type="button"
-              onClick={() => setSwapOpen((s) => !s)}
-              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB] mt-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
-            >
-              <ArrowLeftRight size={14} strokeWidth={1.75} />
-              <span>{swapOpen ? 'Close Swap' : 'Swap'}</span>
-            </button>
+          {!locked && (
+            <div className="flex items-center justify-end gap-2.5 mt-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setAdjustOpen((a) => !a);
+                  setSwapOpen(false);
+                }}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#3B82F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+              >
+                <SlidersHorizontal size={13} strokeWidth={1.75} />
+                <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
+              </button>
+
+              {variants.length > 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSwapOpen((s) => !s);
+                    setAdjustOpen(false);
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+                >
+                  <ArrowLeftRight size={14} strokeWidth={1.75} />
+                  <span>{swapOpen ? 'Close' : 'Swap'}</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -94,10 +147,149 @@ export function QuestRow({
         {catalogItem.cue}
       </p>
 
+      {adjustOpen && !locked && (
+        <div className="mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] space-y-3">
+          {/* Target Adjustment */}
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Daily Target ({catalogItem.unit})
+                {isCustomTarget && (
+                  <span className="ml-1.5 text-[#3B82F6]">· Custom</span>
+                )}
+              </span>
+              {isCustomTarget && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateTarget(slotProgress.slot, null)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB]"
+                >
+                  <RotateCcw size={12} strokeWidth={1.75} />
+                  <span>Reset ({defaultTargetValue})</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.targetValue <= 1}
+                onClick={() =>
+                  onUpdateTarget(
+                    slotProgress.slot,
+                    Math.max(1, slotProgress.targetValue - largeStep)
+                  )
+                }
+                className="px-2.5 tabular-nums"
+              >
+                -{largeStep}
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.targetValue <= 1}
+                onClick={() =>
+                  onUpdateTarget(
+                    slotProgress.slot,
+                    Math.max(1, slotProgress.targetValue - smallStep)
+                  )
+                }
+                className="px-2.5 tabular-nums"
+              >
+                -{smallStep}
+              </ActionButton>
+
+              <form onSubmit={handleTargetSubmit} className="flex-1 flex items-center gap-1.5 min-w-0">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="5000"
+                  value={targetInput}
+                  onChange={(e) => setTargetInput(e.target.value)}
+                  aria-label={`Set target ${catalogItem.unit} for ${catalogItem.name}`}
+                  className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                />
+                <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
+                  Set
+                </ActionButton>
+              </form>
+
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                onClick={() =>
+                  onUpdateTarget(slotProgress.slot, slotProgress.targetValue + smallStep)
+                }
+                className="px-2.5 tabular-nums"
+              >
+                +{smallStep}
+              </ActionButton>
+            </div>
+          </div>
+
+          {/* Lower / Set Logged Reps */}
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-white/[0.06]">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Lower or Edit Logged {catalogItem.unit === 's' ? 'Seconds' : 'Reps'}
+              </span>
+              {slotProgress.completedValue > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onSetSlotValue(slotProgress.slot, 0)}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-[#EF4444]"
+                >
+                  Clear to 0
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.completedValue <= 0}
+                onClick={() => onLog(slotProgress.slot, -largeStep)}
+                className="px-2.5 tabular-nums"
+              >
+                -{largeStep}
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.completedValue <= 0}
+                onClick={() => onLog(slotProgress.slot, -smallStep)}
+                className="px-2.5 tabular-nums"
+              >
+                -{smallStep}
+              </ActionButton>
+
+              <form onSubmit={handleLoggedExactSubmit} className="flex-1 flex items-center gap-1.5 min-w-0">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="10000"
+                  value={loggedInput}
+                  onChange={(e) => setLoggedInput(e.target.value)}
+                  aria-label={`Set completed ${catalogItem.unit} for ${catalogItem.name}`}
+                  className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                />
+                <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
+                  Save
+                </ActionButton>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
       {swapOpen && !locked && (
         <div className="mb-3.5 p-2.5 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] space-y-1.5">
           <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 px-1">
-            Select {slotMeta.label} Exercise
+            Select {slotMeta.label} Exercise (keeps each exercise’s own reps)
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {variants.map((variant) => {
@@ -167,7 +359,7 @@ export function QuestRow({
           type="button"
           disabled={locked}
           onClick={() => setCustomOpen((o) => !o)}
-          aria-label={`Custom log amount for ${catalogItem.name}`}
+          aria-label={`Custom add or subtract amount for ${catalogItem.name}`}
           className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-xl border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
             customOpen
               ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6]'
@@ -179,7 +371,13 @@ export function QuestRow({
       </div>
 
       {customOpen && !locked && (
-        <form onSubmit={handleCustomSubmit} className="mt-2.5 flex items-center gap-2">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleCustomDelta(1);
+          }}
+          className="mt-2.5 flex items-center gap-2"
+        >
           <input
             type="number"
             inputMode="numeric"
@@ -187,11 +385,20 @@ export function QuestRow({
             max="5000"
             value={customValue}
             onChange={(e) => setCustomValue(e.target.value)}
-            placeholder={`Custom ${catalogItem.unit}`}
+            placeholder={`Amount (${catalogItem.unit})`}
             className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
           />
+          <ActionButton
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={slotProgress.completedValue <= 0}
+            onClick={() => handleCustomDelta(-1)}
+          >
+            - Lower
+          </ActionButton>
           <ActionButton type="submit" size="sm" variant="primary">
-            Log
+            + Add
           </ActionButton>
         </form>
       )}

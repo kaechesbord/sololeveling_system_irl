@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Activity,
   ArrowLeftRight,
@@ -7,6 +7,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  SlidersHorizontal,
 } from 'lucide-react';
 import {
   ExerciseCatalogItem,
@@ -27,24 +28,43 @@ import { ProgressRing } from '@/src/components/ui/ProgressRing';
 interface RunningPedometerCardProps {
   slotProgress: SlotProgress;
   catalogItem: ExerciseCatalogItem;
+  defaultTargetValue: number;
   locked?: boolean;
   onLog: (slot: ExerciseSlot, delta: number) => void;
+  onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
+  onUpdateTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
   onSwapVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
 }
 
 export function RunningPedometerCard({
   slotProgress,
   catalogItem,
+  defaultTargetValue,
   locked = false,
   onLog,
+  onSetSlotValue,
+  onUpdateTarget,
   onSwapVariant,
 }: RunningPedometerCardProps) {
+  const [adjustOpen, setAdjustOpen] = useState(false);
+  const [targetInput, setTargetInput] = useState(String(slotProgress.targetValue));
+  const [loggedInput, setLoggedInput] = useState(String(slotProgress.completedValue));
+
+  useEffect(() => {
+    setTargetInput(String(slotProgress.targetValue));
+  }, [slotProgress.targetValue]);
+
+  useEffect(() => {
+    setLoggedInput(String(slotProgress.completedValue));
+  }, [slotProgress.completedValue]);
+
   const pedometer = usePedometer({
     disabled: locked,
     onStepsRecorded: (steps) => onLog(slotProgress.slot, steps),
   });
 
   const isComplete = slotProgress.completedValue >= slotProgress.targetValue;
+  const isCustomTarget = slotProgress.targetValue !== defaultTargetValue;
   const totalKm = stepsToKm(slotProgress.completedValue);
   const targetKm = stepsToKm(slotProgress.targetValue);
   const pct = Math.min(
@@ -70,6 +90,37 @@ export function RunningPedometerCard({
   ];
 
   const motionBarPct = Math.min(100, Math.round((pedometer.motionImpulse / 3) * 100));
+
+  const statusText = (() => {
+    if (pedometer.mode === 'cadence') {
+      return `${pedometer.pacePreset} spm`;
+    }
+    if (pedometer.sensorStatus === 'denied') {
+      return 'Allow Physical Activity';
+    }
+    if (pedometer.sensorStatus === 'unsupported') {
+      return 'No sensor · Use Cadence';
+    }
+    if (pedometer.isNativeBackgroundSupported) {
+      if (pedometer.isActive) return 'Tracking · Safe to lock screen';
+      return 'Counts even with screen off';
+    }
+    return pedometer.sensorConfirmed ? 'Sensor active' : 'Ready for movement';
+  })();
+
+  const handleTargetSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(targetInput);
+    if (!Number.isFinite(parsed) || parsed < 100) return;
+    onUpdateTarget(slotProgress.slot, parsed);
+  };
+
+  const handleLoggedExactSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = Number(loggedInput);
+    if (!Number.isFinite(parsed) || parsed < 0) return;
+    onSetSlotValue(slotProgress.slot, parsed);
+  };
 
   return (
     <SystemCard tone={isComplete ? 'accent' : 'default'} padding="md">
@@ -101,16 +152,149 @@ export function RunningPedometerCard({
         </div>
 
         {!locked && (
-          <button
-            type="button"
-            onClick={() => onSwapVariant(slotProgress.slot, 'plank')}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB] shrink-0 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
-          >
-            <ArrowLeftRight size={14} strokeWidth={1.75} />
-            <span>Plank Alt</span>
-          </button>
+          <div className="flex items-center gap-2.5 shrink-0 py-1">
+            <button
+              type="button"
+              onClick={() => setAdjustOpen((a) => !a)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#3B82F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+            >
+              <SlidersHorizontal size={13} strokeWidth={1.75} />
+              <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onSwapVariant(slotProgress.slot, 'plank')}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] rounded"
+            >
+              <ArrowLeftRight size={14} strokeWidth={1.75} />
+              <span>Plank Alt</span>
+            </button>
+          </div>
         )}
       </div>
+
+      {adjustOpen && !locked && (
+        <div className="mb-3.5 p-3 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] space-y-3">
+          <div>
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Daily Step Goal
+                {isCustomTarget && <span className="ml-1.5 text-[#3B82F6]">· Custom</span>}
+              </span>
+              {isCustomTarget && (
+                <button
+                  type="button"
+                  onClick={() => onUpdateTarget(slotProgress.slot, null)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#3B82F6] hover:text-[#2563EB]"
+                >
+                  <RotateCcw size={12} strokeWidth={1.75} />
+                  <span>Reset ({defaultTargetValue.toLocaleString()})</span>
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.targetValue <= 100}
+                onClick={() =>
+                  onUpdateTarget(
+                    slotProgress.slot,
+                    Math.max(100, slotProgress.targetValue - 500)
+                  )
+                }
+                className="px-2.5 tabular-nums"
+              >
+                -500
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.targetValue <= 100}
+                onClick={() =>
+                  onUpdateTarget(
+                    slotProgress.slot,
+                    Math.max(100, slotProgress.targetValue - 100)
+                  )
+                }
+                className="px-2.5 tabular-nums"
+              >
+                -100
+              </ActionButton>
+              <form onSubmit={handleTargetSubmit} className="flex-1 flex items-center gap-1.5 min-w-0">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="100"
+                  max="50000"
+                  value={targetInput}
+                  onChange={(e) => setTargetInput(e.target.value)}
+                  aria-label="Set daily step target"
+                  className="w-full min-w-[60px] min-h-[36px] px-2 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                />
+                <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
+                  Set
+                </ActionButton>
+              </form>
+            </div>
+          </div>
+
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-white/[0.06]">
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                Lower or Edit Logged Steps
+              </span>
+              {slotProgress.completedValue > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onSetSlotValue(slotProgress.slot, 0)}
+                  className="text-[11px] font-semibold text-slate-500 hover:text-[#EF4444]"
+                >
+                  Clear to 0
+                </button>
+              )}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.completedValue <= 0}
+                onClick={() => onLog(slotProgress.slot, -500)}
+                className="px-2.5 tabular-nums"
+              >
+                -500
+              </ActionButton>
+              <ActionButton
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.completedValue <= 0}
+                onClick={() => onLog(slotProgress.slot, -100)}
+                className="px-2.5 tabular-nums"
+              >
+                -100
+              </ActionButton>
+              <form onSubmit={handleLoggedExactSubmit} className="flex-1 flex items-center gap-1.5 min-w-0">
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min="0"
+                  max="100000"
+                  value={loggedInput}
+                  onChange={(e) => setLoggedInput(e.target.value)}
+                  aria-label="Set logged step count"
+                  className="w-full min-w-[60px] min-h-[36px] px-2 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-white dark:bg-[#131B2E] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+                />
+                <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
+                  Save
+                </ActionButton>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Responsive Pedometer Telemetry Box */}
       <div className="p-3.5 sm:p-4 rounded-xl bg-slate-50 dark:bg-[#0B101B] border border-slate-200/80 dark:border-white/[0.06] mb-3.5">
@@ -208,13 +392,7 @@ export function RunningPedometerCard({
             </div>
 
             <span className="text-[11px] text-slate-500 dark:text-slate-400">
-              {pedometer.mode === 'sensor'
-                ? pedometer.sensorConfirmed
-                  ? 'Sensor active'
-                  : pedometer.sensorStatus === 'unsupported'
-                    ? 'No sensor · Use Cadence'
-                    : 'Ready for movement'
-                : `${pedometer.pacePreset} spm`}
+              {statusText}
             </span>
           </div>
 

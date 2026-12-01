@@ -10,6 +10,7 @@ import {
   SystemAlert,
   SystemState,
   ThemeMode,
+  VariantLogEntry,
 } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import {
@@ -35,9 +36,48 @@ import {
   syncNativeDailyReminders,
   syncPushPermissionState,
 } from '@/src/utils/notifications';
+import {
+  NOTIFIED_STORAGE_KEY,
+  savePersistentItem,
+  SYSTEM_STORAGE_KEY,
+} from '@/src/utils/persistentStorage';
 
-const STORAGE_KEY = 'arise_system_state_v2';
-const NOTIFIED_STORAGE_KEY = 'arise_notified_reminders_v1';
+const STORAGE_KEY = SYSTEM_STORAGE_KEY;
+
+function snapshotSlotToLogs(
+  logs: Partial<Record<ExerciseVariantId, VariantLogEntry>> | undefined,
+  slotProgress: SlotProgress
+): Partial<Record<ExerciseVariantId, VariantLogEntry>> {
+  const existing = logs?.[slotProgress.variantId];
+  return {
+    ...(logs ?? {}),
+    [slotProgress.variantId]: {
+      completedValue: slotProgress.completedValue,
+      xpAwarded: slotProgress.xpAwarded,
+      ...(existing?.customTargetValue !== undefined
+        ? { customTargetValue: existing.customTargetValue }
+        : {}),
+    },
+  };
+}
+
+function buildSlotFromVariantLogs(
+  slot: ExerciseSlot,
+  variantId: ExerciseVariantId,
+  logs: Partial<Record<ExerciseVariantId, VariantLogEntry>> | undefined,
+  level: number,
+  difficulty: DifficultyMode
+): SlotProgress {
+  const entry = logs?.[variantId];
+  const defaultTarget = getTargetForVariant(variantId, level, difficulty);
+  return {
+    slot,
+    variantId,
+    completedValue: entry?.completedValue ?? 0,
+    targetValue: entry?.customTargetValue ?? defaultTarget,
+    xpAwarded: entry?.xpAwarded ?? false,
+  };
+}
 
 function createDailyQuestForDate(
   dateKey: string,
@@ -73,6 +113,7 @@ function createDailyQuestForDate(
       legs_core: buildSlot('legs_core'),
       cardio_run: buildSlot('cardio_run'),
     },
+    variantLogs: {},
     dailyClearClaimed: false,
     claimedXpAmount: 0,
   };
@@ -222,6 +263,7 @@ function loadInitialState(): { state: SystemState; initialAlert: SystemAlert | n
       return { state: fallback, initialAlert: null };
     }
     parsed.profile.topInsetPx = parsed.profile.topInsetPx ?? 0;
+    parsed.dailyQuest.variantLogs = parsed.dailyQuest.variantLogs ?? {};
     const today = getLocalDateKey();
     const { nextState, rolloverAlert } = processDayRollover(parsed, today);
     return { state: nextState, initialAlert: rolloverAlert };
@@ -310,11 +352,11 @@ export function useSystemState() {
   useEffect(() => {
     const isDark = state.profile.theme === 'dark';
     document.documentElement.classList.toggle('dark', isDark);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore storage quota errors gracefully
-    }
+    const snapshot: SystemState = {
+      ...state,
+      lastSavedAt: Date.now(),
+    };
+    savePersistentItem(STORAGE_KEY, JSON.stringify(snapshot));
   }, [state]);
 
   useEffect(() => {
@@ -366,11 +408,7 @@ export function useSystemState() {
         if (sentMap[fireKey]) return;
 
         sentMap[fireKey] = true;
-        try {
-          localStorage.setItem(NOTIFIED_STORAGE_KEY, JSON.stringify(sentMap));
-        } catch {
-          // Ignore storage quota errors
-        }
+        savePersistentItem(NOTIFIED_STORAGE_KEY, JSON.stringify(sentMap));
 
         let title = reminder.label;
         let message = '';
@@ -403,15 +441,15 @@ export function useSystemState() {
     return () => window.clearInterval(timer);
   }, [pushAlert, state.dailyQuest.slots, state.profile.reminders]);
 
-  const logSlot = useCallback(
-    (slot: ExerciseSlot, delta: number) => {
+  const applyCompletedValue = useCallback(
+    (slot: ExerciseSlot, computeTargetValue: (currentCompleted: number) => number) => {
       let gainedLevelAlert: Omit<SystemAlert, 'id'> | null = null;
 
       setState((prev) => {
         if (prev.dailyQuest.dailyClearClaimed) return prev;
         const currentSlot = prev.dailyQuest.slots[slot];
         const meta = EXERCISE_CATALOG[currentSlot.variantId];
-        const clampedNext = Math.max(0, Math.round(currentSlot.completedValue + delta));
+        const clampedNext = Math.max(0, Math.round(computeTargetValue(currentSlot.completedValue)));
 
         if (clampedNext === currentSlot.completedValue) return prev;
 
@@ -438,14 +476,18 @@ export function useSystemState() {
           );
         }
 
+        const updatedSlot: SlotProgress = {
+          ...currentSlot,
+          completedValue: clampedNext,
+          xpAwarded: currentSlot.xpAwarded || hitTargetNow,
+        };
+
         const updatedSlots = {
           ...prev.dailyQuest.slots,
-          [slot]: {
-            ...currentSlot,
-            completedValue: clampedNext,
-            xpAwarded: currentSlot.xpAwarded || hitTargetNow,
-          },
+          [slot]: updatedSlot,
         };
+
+        const updatedVariantLogs = snapshotSlotToLogs(prev.dailyQuest.variantLogs, updatedSlot);
 
         const todayRepSum = (['push', 'pull_posterior', 'legs_core'] as ExerciseSlot[]).reduce(
           (sum, key) => sum + updatedSlots[key].completedValue,
@@ -486,6 +528,115 @@ export function useSystemState() {
           dailyQuest: {
             ...prev.dailyQuest,
             slots: updatedSlots,
+            variantLogs: updatedVariantLogs,
+          },
+        };
+      });
+
+      if (gainedLevelAlert) {
+        pushAlert(gainedLevelAlert);
+      }
+    },
+    [pushAlert]
+  );
+
+  const logSlot = useCallback(
+    (slot: ExerciseSlot, delta: number) => {
+      applyCompletedValue(slot, (current) => current + delta);
+    },
+    [applyCompletedValue]
+  );
+
+  const setSlotValue = useCallback(
+    (slot: ExerciseSlot, exactValue: number) => {
+      applyCompletedValue(slot, () => exactValue);
+    },
+    [applyCompletedValue]
+  );
+
+  const updateSlotTarget = useCallback(
+    (slot: ExerciseSlot, nextTarget: number | null) => {
+      let gainedLevelAlert: Omit<SystemAlert, 'id'> | null = null;
+
+      setState((prev) => {
+        if (prev.dailyQuest.dailyClearClaimed) return prev;
+        const currentSlot = prev.dailyQuest.slots[slot];
+        const meta = EXERCISE_CATALOG[currentSlot.variantId];
+        const defaultTarget = getTargetForVariant(
+          currentSlot.variantId,
+          prev.profile.level,
+          prev.profile.difficulty
+        );
+
+        const minTarget = meta.unit === 'steps' ? 100 : 1;
+        const maxTarget = Math.max(meta.maxTarget * 2, 50000);
+        const resolvedTarget =
+          nextTarget === null
+            ? defaultTarget
+            : Math.max(minTarget, Math.min(maxTarget, Math.round(nextTarget)));
+
+        if (resolvedTarget === currentSlot.targetValue && nextTarget !== null) {
+          return prev;
+        }
+
+        const hitTargetNow = currentSlot.completedValue >= resolvedTarget && !currentSlot.xpAwarded;
+        const nextProfile = { ...prev.profile };
+
+        if (hitTargetNow) {
+          const baseXp = getSlotBaseXp(
+            slot,
+            nextProfile.stats,
+            nextProfile.difficulty,
+            prev.penaltyQuest.active
+          );
+          const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
+          nextProfile.level = leveled.newLevel;
+          nextProfile.currentXp = leveled.newXp;
+          nextProfile.totalXpEarned += baseXp;
+          nextProfile.statPointsAvailable += leveled.statPointsGained;
+
+          if (leveled.levelsGained > 0) {
+            gainedLevelAlert = {
+              tone: 'success',
+              title: `Level Up · Level ${leveled.newLevel}`,
+              message: `Earned ${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
+            };
+          }
+        }
+
+        const existingEntry = prev.dailyQuest.variantLogs?.[currentSlot.variantId];
+        const nextEntry: VariantLogEntry = {
+          completedValue: currentSlot.completedValue,
+          xpAwarded: currentSlot.xpAwarded || hitTargetNow,
+          ...(nextTarget !== null ? { customTargetValue: resolvedTarget } : {}),
+        };
+
+        // Keep existing customTargetValue cleared if nextTarget === null
+        const nextVariantLogs = {
+          ...(prev.dailyQuest.variantLogs ?? {}),
+          [currentSlot.variantId]:
+            nextTarget === null
+              ? {
+                  completedValue: existingEntry?.completedValue ?? currentSlot.completedValue,
+                  xpAwarded: existingEntry?.xpAwarded ?? (currentSlot.xpAwarded || hitTargetNow),
+                }
+              : nextEntry,
+        };
+
+        return {
+          ...prev,
+          profile: nextProfile,
+          dailyQuest: {
+            ...prev.dailyQuest,
+            slots: {
+              ...prev.dailyQuest.slots,
+              [slot]: {
+                ...currentSlot,
+                targetValue: resolvedTarget,
+                xpAwarded: currentSlot.xpAwarded || hitTargetNow,
+              },
+            },
+            variantLogs: nextVariantLogs,
           },
         };
       });
@@ -504,10 +655,12 @@ export function useSystemState() {
         const prevSlot = prev.dailyQuest.slots[slot];
         if (prevSlot.variantId === variantId) return prev;
 
-        const prevUnit = EXERCISE_CATALOG[prevSlot.variantId].unit;
-        const nextUnit = EXERCISE_CATALOG[variantId].unit;
-        const nextTarget = getTargetForVariant(
+        // Snapshot outgoing exercise so its logged reps/steps never get overwritten or lost
+        const nextLogs = snapshotSlotToLogs(prev.dailyQuest.variantLogs, prevSlot);
+        const restoredSlot = buildSlotFromVariantLogs(
+          slot,
           variantId,
+          nextLogs,
           prev.profile.level,
           prev.profile.difficulty
         );
@@ -518,14 +671,9 @@ export function useSystemState() {
             ...prev.dailyQuest,
             slots: {
               ...prev.dailyQuest.slots,
-              [slot]: {
-                ...prevSlot,
-                variantId,
-                targetValue: nextTarget,
-                completedValue: prevUnit === nextUnit ? prevSlot.completedValue : 0,
-                xpAwarded: prevUnit === nextUnit ? prevSlot.xpAwarded : false,
-              },
+              [slot]: restoredSlot,
             },
+            variantLogs: nextLogs,
           },
         };
       });
@@ -544,18 +692,21 @@ export function useSystemState() {
         seed
       );
 
+      let nextLogs = prev.dailyQuest.variantLogs ?? {};
+      (['push', 'pull_posterior', 'legs_core'] as ExerciseSlot[]).forEach((slot) => {
+        nextLogs = snapshotSlotToLogs(nextLogs, prev.dailyQuest.slots[slot]);
+      });
+
       const nextSlots = { ...prev.dailyQuest.slots };
       (['push', 'pull_posterior', 'legs_core'] as ExerciseSlot[]).forEach((slot) => {
         const variantId = nextVariants[slot];
-        nextSlots[slot] = {
-          ...nextSlots[slot],
+        nextSlots[slot] = buildSlotFromVariantLogs(
+          slot,
           variantId,
-          targetValue: getTargetForVariant(
-            variantId,
-            prev.profile.level,
-            prev.profile.difficulty
-          ),
-        };
+          nextLogs,
+          prev.profile.level,
+          prev.profile.difficulty
+        );
       });
 
       return {
@@ -563,6 +714,7 @@ export function useSystemState() {
         dailyQuest: {
           ...prev.dailyQuest,
           slots: nextSlots,
+          variantLogs: nextLogs,
         },
       };
     });
@@ -715,9 +867,11 @@ export function useSystemState() {
     const nextSlots = { ...prev.dailyQuest.slots };
     (Object.keys(nextSlots) as ExerciseSlot[]).forEach((slot) => {
       const item = nextSlots[slot];
+      const customTarget = prev.dailyQuest.variantLogs?.[item.variantId]?.customTargetValue;
       nextSlots[slot] = {
         ...item,
-        targetValue: getTargetForVariant(item.variantId, prev.profile.level, difficulty),
+        targetValue:
+          customTarget ?? getTargetForVariant(item.variantId, prev.profile.level, difficulty),
       };
     });
     return { ...prev.dailyQuest, slots: nextSlots };
@@ -728,23 +882,23 @@ export function useSystemState() {
       const nextKnee = !prev.profile.useKneePushups;
       const nextPushVariant: ExerciseVariantId = nextKnee ? 'knee_pushups' : 'pushups';
       const nextSlots = { ...prev.dailyQuest.slots };
+      let nextLogs = prev.dailyQuest.variantLogs ?? {};
 
-      if (!prev.dailyQuest.dailyClearClaimed) {
-        nextSlots.push = {
-          ...nextSlots.push,
-          variantId: nextPushVariant,
-          targetValue: getTargetForVariant(
-            nextPushVariant,
-            prev.profile.level,
-            prev.profile.difficulty
-          ),
-        };
+      if (!prev.dailyQuest.dailyClearClaimed && nextSlots.push.variantId !== nextPushVariant) {
+        nextLogs = snapshotSlotToLogs(nextLogs, nextSlots.push);
+        nextSlots.push = buildSlotFromVariantLogs(
+          'push',
+          nextPushVariant,
+          nextLogs,
+          prev.profile.level,
+          prev.profile.difficulty
+        );
       }
 
       return {
         ...prev,
         profile: { ...prev.profile, useKneePushups: nextKnee },
-        dailyQuest: { ...prev.dailyQuest, slots: nextSlots },
+        dailyQuest: { ...prev.dailyQuest, slots: nextSlots, variantLogs: nextLogs },
       };
     });
   }, []);
@@ -753,25 +907,23 @@ export function useSystemState() {
     setState((prev) => {
       const nextVariant: ExerciseVariantId = preferPlank ? 'plank' : 'running';
       const nextSlots = { ...prev.dailyQuest.slots };
+      let nextLogs = prev.dailyQuest.variantLogs ?? {};
 
       if (!prev.dailyQuest.dailyClearClaimed && nextSlots.cardio_run.variantId !== nextVariant) {
-        nextSlots.cardio_run = {
-          ...nextSlots.cardio_run,
-          variantId: nextVariant,
-          completedValue: 0,
-          xpAwarded: false,
-          targetValue: getTargetForVariant(
-            nextVariant,
-            prev.profile.level,
-            prev.profile.difficulty
-          ),
-        };
+        nextLogs = snapshotSlotToLogs(nextLogs, nextSlots.cardio_run);
+        nextSlots.cardio_run = buildSlotFromVariantLogs(
+          'cardio_run',
+          nextVariant,
+          nextLogs,
+          prev.profile.level,
+          prev.profile.difficulty
+        );
       }
 
       return {
         ...prev,
         profile: { ...prev.profile, preferPlankOverRun: preferPlank },
-        dailyQuest: { ...prev.dailyQuest, slots: nextSlots },
+        dailyQuest: { ...prev.dailyQuest, slots: nextSlots, variantLogs: nextLogs },
       };
     });
   }, []);
@@ -994,6 +1146,8 @@ export function useSystemState() {
     dismissAlert,
     pushAlert,
     logSlot,
+    setSlotValue,
+    updateSlotTarget,
     swapSlotVariant,
     shuffleDailyRotation,
     claimDailyClear,

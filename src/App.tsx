@@ -26,6 +26,8 @@ export default function App() {
     enablePushNotifications,
     dismissAlert,
     logSlot,
+    setSlotValue,
+    updateSlotTarget,
     swapSlotVariant,
     shuffleDailyRotation,
     claimDailyClear,
@@ -205,6 +207,8 @@ export default function App() {
             <QuestScreen
               state={state}
               onLogSlot={logSlot}
+              onSetSlotValue={setSlotValue}
+              onUpdateSlotTarget={updateSlotTarget}
               onSwapSlotVariant={swapSlotVariant}
               onShuffleRotation={shuffleDailyRotation}
               onClaimDailyClear={claimDailyClear}

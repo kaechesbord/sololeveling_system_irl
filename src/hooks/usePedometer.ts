@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Capacitor, PluginListenerHandle, registerPlugin } from '@capacitor/core';
 
 export type PedometerMode = 'sensor' | 'cadence';
 export type SensorStatus = 'idle' | 'listening' | 'unsupported' | 'denied';
@@ -11,6 +12,25 @@ const SENSITIVITY_THRESHOLDS: Record<SensitivityLevel, number> = {
   run: 1.8,
 };
 
+interface NativePedometerPlugin {
+  start(options: { sensitivity: SensitivityLevel }): Promise<{ started: boolean }>;
+  stop(): Promise<{ stopped: boolean }>;
+  resetSession(): Promise<void>;
+  setSensitivity(options: { sensitivity: SensitivityLevel }): Promise<void>;
+  consumePendingSteps(): Promise<{
+    pendingSteps: number;
+    sessionSteps: number;
+    isActive: boolean;
+    startedAtMs: number;
+  }>;
+  addListener(
+    eventName: 'stepUpdate',
+    listenerFunc: (data: { sessionSteps: number; pendingSteps: number }) => void
+  ): Promise<PluginListenerHandle>;
+}
+
+const NativePedometer = registerPlugin<NativePedometerPlugin>('NativePedometer');
+
 interface UsePedometerOptions {
   disabled?: boolean;
   onStepsRecorded: (steps: number) => void;
@@ -21,15 +41,18 @@ interface WakeLockSentinelLike {
 }
 
 export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometerOptions) {
+  const isNative = Capacitor.isNativePlatform();
+
   const [isActive, setIsActive] = useState(false);
   const [mode, setMode] = useState<PedometerMode>('sensor');
   const [pacePreset, setPacePreset] = useState<PacePreset>(150);
-  const [sensitivity, setSensitivity] = useState<SensitivityLevel>('walk');
+  const [sensitivity, setSensitivityState] = useState<SensitivityLevel>('walk');
   const [sessionSteps, setSessionSteps] = useState(0);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [sensorStatus, setSensorStatus] = useState<SensorStatus>('idle');
   const [sensorConfirmed, setSensorConfirmed] = useState(false);
   const [motionImpulse, setMotionImpulse] = useState(0);
+  const [liveCadence, setLiveCadence] = useState(0);
 
   const onStepsRef = useRef(onStepsRecorded);
   onStepsRef.current = onStepsRecorded;
@@ -39,16 +62,16 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
   const wasAboveThresholdRef = useRef<boolean>(false);
   const recentStepTimesRef = useRef<number[]>([]);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
-  const [liveCadence, setLiveCadence] = useState(0);
+  const isDrainingRef = useRef(false);
+  const drainQueuedRef = useRef(false);
+  const pulseTimerRef = useRef<number | null>(null);
 
-  const recordStep = useCallback((count = 1) => {
+  const updateCadenceFromBatch = useCallback((count: number) => {
     const now = Date.now();
-    setSessionSteps((prev) => prev + count);
-    onStepsRef.current(count);
-
+    const additions = Array.from({ length: Math.min(count, 20) }, () => now);
     recentStepTimesRef.current = [
       ...recentStepTimesRef.current.filter((t) => now - t < 10000),
-      now,
+      ...additions,
     ];
     if (recentStepTimesRef.current.length >= 2) {
       const spanSec = (now - recentStepTimesRef.current[0]) / 1000;
@@ -59,9 +82,131 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
     }
   }, []);
 
-  // Keep screen awake during active pedometer session on phones
+  const recordStep = useCallback(
+    (count = 1) => {
+      setSessionSteps((prev) => prev + count);
+      onStepsRef.current(count);
+      updateCadenceFromBatch(count);
+    },
+    [updateCadenceFromBatch]
+  );
+
+  const pulseNativeSignal = useCallback(() => {
+    setMotionImpulse(2.1);
+    if (pulseTimerRef.current !== null) {
+      window.clearTimeout(pulseTimerRef.current);
+    }
+    pulseTimerRef.current = window.setTimeout(() => {
+      setMotionImpulse(0);
+      pulseTimerRef.current = null;
+    }, 350);
+  }, []);
+
+  const drainNativeSteps = useCallback(async () => {
+    if (!isNative) return;
+    if (isDrainingRef.current) {
+      drainQueuedRef.current = true;
+      return;
+    }
+
+    isDrainingRef.current = true;
+    try {
+      const res = await NativePedometer.consumePendingSteps();
+      if (res.pendingSteps > 0) {
+        onStepsRef.current(res.pendingSteps);
+        setSensorConfirmed(true);
+        updateCadenceFromBatch(res.pendingSteps);
+        pulseNativeSignal();
+      }
+      setSessionSteps(res.sessionSteps);
+      setIsActive(res.isActive);
+      if (res.isActive) {
+        setSensorStatus('listening');
+        if (res.startedAtMs > 0) {
+          setElapsedSeconds(Math.max(0, Math.floor((Date.now() - res.startedAtMs) / 1000)));
+        }
+      }
+    } catch {
+      // Ignore transient bridge errors
+    } finally {
+      isDrainingRef.current = false;
+      if (drainQueuedRef.current) {
+        drainQueuedRef.current = false;
+        void drainNativeSteps();
+      }
+    }
+  }, [isNative, pulseNativeSignal, updateCadenceFromBatch]);
+
+  const setSensitivity = useCallback(
+    (next: SensitivityLevel) => {
+      setSensitivityState(next);
+      if (isNative) {
+        NativePedometer.setSensitivity({ sensitivity: next }).catch(() => {});
+      }
+    },
+    [isNative]
+  );
+
+  // Sync native background foreground service steps on mount, stepUpdate broadcasts, and screen-on resume
   useEffect(() => {
-    if (!isActive || disabled) {
+    if (!isNative) return;
+
+    let mounted = true;
+    let listenerHandle: PluginListenerHandle | null = null;
+
+    void drainNativeSteps();
+
+    NativePedometer.addListener('stepUpdate', () => {
+      if (!mounted) return;
+      void drainNativeSteps();
+    })
+      .then((handle) => {
+        if (mounted) {
+          listenerHandle = handle;
+        } else {
+          handle.remove().catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    const handleResume = () => {
+      if (document.visibilityState === 'visible') {
+        void drainNativeSteps();
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleResume);
+    window.addEventListener('focus', handleResume);
+
+    return () => {
+      mounted = false;
+      document.removeEventListener('visibilitychange', handleResume);
+      window.removeEventListener('focus', handleResume);
+      if (listenerHandle) {
+        listenerHandle.remove().catch(() => {});
+      }
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
+    };
+  }, [isNative, drainNativeSteps]);
+
+  // Stop native service automatically if Daily Quest becomes locked/claimed
+  useEffect(() => {
+    if (isNative && disabled && isActive) {
+      setIsActive(false);
+      NativePedometer.stop()
+        .then(() => drainNativeSteps())
+        .catch(() => {});
+    }
+  }, [isNative, disabled, isActive, drainNativeSteps]);
+
+  // Keep screen awake ONLY in browser fallback or Cadence Pace mode.
+  // On native Android sensor mode, let the user lock the phone screen to prevent accidental taps
+  // while PedometerService keeps counting via PARTIAL_WAKE_LOCK.
+  useEffect(() => {
+    const needsScreenWakeLock = isActive && !disabled && (!isNative || mode === 'cadence');
+    if (!needsScreenWakeLock) {
       if (wakeLockRef.current) {
         wakeLockRef.current.release().catch(() => {});
         wakeLockRef.current = null;
@@ -87,7 +232,7 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
         wakeLockRef.current = null;
       }
     };
-  }, [isActive, disabled]);
+  }, [isActive, disabled, isNative, mode]);
 
   // Elapsed session timer
   useEffect(() => {
@@ -103,10 +248,12 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
     return () => window.clearInterval(timer);
   }, [isActive, disabled, mode]);
 
-  // Hardware Accelerometer Step Detector (DeviceMotionEvent)
+  // Web Browser Accelerometer Step Detector (DeviceMotionEvent) - skipped on native where PedometerService handles sensors
   useEffect(() => {
-    if (!isActive || disabled || mode !== 'sensor') {
-      setMotionImpulse(0);
+    if (isNative || !isActive || disabled || mode !== 'sensor') {
+      if (!isNative) {
+        setMotionImpulse(0);
+      }
       return;
     }
 
@@ -120,8 +267,6 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
 
     const handleMotion = (event: DeviceMotionEvent) => {
       let linearDelta = 0;
-
-      // Prefer gravity-free linear acceleration when Android hardware provides it
       const linear = event.acceleration;
       const withGravity = event.accelerationIncludingGravity;
 
@@ -170,7 +315,7 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
     return () => {
       window.removeEventListener('devicemotion', handleMotion);
     };
-  }, [isActive, disabled, mode, sensitivity, recordStep]);
+  }, [isNative, isActive, disabled, mode, sensitivity, recordStep]);
 
   // Cadence Pace Mode
   useEffect(() => {
@@ -185,6 +330,19 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
 
   const start = useCallback(async () => {
     if (disabled) return;
+
+    if (isNative && mode === 'sensor') {
+      try {
+        await NativePedometer.start({ sensitivity });
+        setSensorStatus('listening');
+        setIsActive(true);
+        await drainNativeSteps();
+      } catch {
+        setSensorStatus('denied');
+      }
+      return;
+    }
+
     if (mode === 'sensor' && typeof window !== 'undefined' && 'DeviceMotionEvent' in window) {
       const DeviceMotionAny = DeviceMotionEvent as unknown as {
         requestPermission?: () => Promise<'granted' | 'denied'>;
@@ -203,13 +361,22 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
       }
     }
     setIsActive(true);
-  }, [disabled, mode]);
+  }, [disabled, isNative, mode, sensitivity, drainNativeSteps]);
 
-  const pause = useCallback(() => {
+  const pause = useCallback(async () => {
     setIsActive(false);
     setLiveCadence(0);
     setMotionImpulse(0);
-  }, []);
+
+    if (isNative) {
+      try {
+        await NativePedometer.stop();
+        await drainNativeSteps();
+      } catch {
+        // Ignore stop errors
+      }
+    }
+  }, [isNative, drainNativeSteps]);
 
   const resetSession = useCallback(() => {
     setIsActive(false);
@@ -218,7 +385,11 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
     setLiveCadence(0);
     setMotionImpulse(0);
     recentStepTimesRef.current = [];
-  }, []);
+    if (isNative) {
+      NativePedometer.stop().catch(() => {});
+      NativePedometer.resetSession().catch(() => {});
+    }
+  }, [isNative]);
 
   const tapManualStep = useCallback(() => {
     if (disabled) return;
@@ -234,6 +405,7 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
 
   return {
     isActive,
+    isNativeBackgroundSupported: isNative,
     mode,
     setMode,
     pacePreset,

@@ -64,9 +64,16 @@ export interface PenaltyTaskProgress {
   walkTargetSteps: number;
 }
 
+export interface VariantLogEntry {
+  completedValue: number;
+  xpAwarded: boolean;
+  customTargetValue?: number;
+}
+
 export interface DailyQuestState {
   dateKey: string;
   slots: Record<ExerciseSlot, SlotProgress>;
+  variantLogs?: Partial<Record<ExerciseVariantId, VariantLogEntry>>;
   dailyClearClaimed: boolean;
   claimedXpAmount: number;
 }
@@ -126,6 +133,7 @@ export interface SystemState {
   dailyQuest: DailyQuestState;
   penaltyQuest: PenaltyQuestState;
   simulatedEveningWarning: boolean;
+  lastSavedAt?: number;
 }
 
 export interface LeaderboardEntry {

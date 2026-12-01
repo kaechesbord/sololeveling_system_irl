@@ -17,6 +17,7 @@ import {
   getDailyClearBonusXp,
   getHunterRank,
   getStreakMultiplier,
+  getTargetForVariant,
   getXpNeededForNextLevel,
 } from '@/src/utils/systemMath';
 import { SystemCard } from '@/src/components/ui/SystemCard';
@@ -29,6 +30,8 @@ import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 interface QuestScreenProps {
   state: SystemState;
   onLogSlot: (slot: ExerciseSlot, delta: number) => void;
+  onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
+  onUpdateSlotTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
   onSwapSlotVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
   onShuffleRotation: () => void;
   onClaimDailyClear: () => void;
@@ -38,6 +41,8 @@ interface QuestScreenProps {
 export function QuestScreen({
   state,
   onLogSlot,
+  onSetSlotValue,
+  onUpdateSlotTarget,
   onSwapSlotVariant,
   onShuffleRotation,
   onClaimDailyClear,
@@ -341,27 +346,48 @@ export function QuestScreen({
         <QuestRow
           slotProgress={dailyQuest.slots.push}
           catalogItem={EXERCISE_CATALOG[dailyQuest.slots.push.variantId]}
+          defaultTargetValue={getTargetForVariant(
+            dailyQuest.slots.push.variantId,
+            profile.level,
+            profile.difficulty
+          )}
           icon={renderSlotIcon('push')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
+          onSetSlotValue={onSetSlotValue}
+          onUpdateTarget={onUpdateSlotTarget}
           onSwapVariant={onSwapSlotVariant}
         />
 
         <QuestRow
           slotProgress={dailyQuest.slots.pull_posterior}
           catalogItem={EXERCISE_CATALOG[dailyQuest.slots.pull_posterior.variantId]}
+          defaultTargetValue={getTargetForVariant(
+            dailyQuest.slots.pull_posterior.variantId,
+            profile.level,
+            profile.difficulty
+          )}
           icon={renderSlotIcon('pull_posterior')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
+          onSetSlotValue={onSetSlotValue}
+          onUpdateTarget={onUpdateSlotTarget}
           onSwapVariant={onSwapSlotVariant}
         />
 
         <QuestRow
           slotProgress={dailyQuest.slots.legs_core}
           catalogItem={EXERCISE_CATALOG[dailyQuest.slots.legs_core.variantId]}
+          defaultTargetValue={getTargetForVariant(
+            dailyQuest.slots.legs_core.variantId,
+            profile.level,
+            profile.difficulty
+          )}
           icon={renderSlotIcon('legs_core')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
+          onSetSlotValue={onSetSlotValue}
+          onUpdateTarget={onUpdateSlotTarget}
           onSwapVariant={onSwapSlotVariant}
         />
 
@@ -369,17 +395,31 @@ export function QuestScreen({
           <RunningPedometerCard
             slotProgress={dailyQuest.slots.cardio_run}
             catalogItem={EXERCISE_CATALOG.running}
+            defaultTargetValue={getTargetForVariant(
+              'running',
+              profile.level,
+              profile.difficulty
+            )}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
+            onSetSlotValue={onSetSlotValue}
+            onUpdateTarget={onUpdateSlotTarget}
             onSwapVariant={onSwapSlotVariant}
           />
         ) : (
           <QuestRow
             slotProgress={dailyQuest.slots.cardio_run}
             catalogItem={EXERCISE_CATALOG[dailyQuest.slots.cardio_run.variantId]}
+            defaultTargetValue={getTargetForVariant(
+              dailyQuest.slots.cardio_run.variantId,
+              profile.level,
+              profile.difficulty
+            )}
             icon={renderSlotIcon('cardio_run')}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
+            onSetSlotValue={onSetSlotValue}
+            onUpdateTarget={onUpdateSlotTarget}
             onSwapVariant={onSwapSlotVariant}
           />
         )}

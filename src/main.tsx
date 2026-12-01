@@ -2,6 +2,7 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
+import { hydratePersistentStorage } from './utils/persistentStorage';
 
 // Obavezno: javlja sistemu da se trenutna verzija uspješno pokrenula
 CapacitorUpdater.notifyAppReady();
@@ -30,5 +31,13 @@ async function checkForUpdates() {
   }
 }
 
-checkForUpdates();
-createRoot(document.getElementById('root')!).render(<App />);
+async function bootstrap() {
+  await Promise.race([
+    hydratePersistentStorage(),
+    new Promise<void>((resolve) => setTimeout(resolve, 800)),
+  ]);
+  checkForUpdates();
+  createRoot(document.getElementById('root')!).render(<App />);
+}
+
+bootstrap();
