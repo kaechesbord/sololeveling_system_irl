@@ -53,11 +53,11 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
 
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
-            <div className="w-11 h-11 rounded-[4px] bg-[#2563EB]/10 dark:bg-[#38BDF8]/10 border border-[#2563EB]/30 dark:border-[#38BDF8]/35 text-[#2563EB] dark:text-[#7DD3FC] flex items-center justify-center shrink-0">
+            <div className="w-11 h-11 rounded-[4px] bg-[rgba(var(--sys-accent-rgb),0.1)] border border-[rgba(var(--sys-accent-rgb),0.35)] text-[var(--sys-accent-text)] flex items-center justify-center shrink-0">
               <Trophy size={20} strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
-              <div className="text-[12px] font-medium text-slate-500 dark:text-[#93C5FD]">
+              <div className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
                 Hunter Association Standing
               </div>
               <div className="text-[20px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow">
@@ -67,7 +67,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
           </div>
 
           <div className="text-right shrink-0 tabular-nums">
-            <div className="text-[15px] font-bold text-[#2563EB] dark:text-[#38BDF8]">
+            <div className="text-[15px] font-bold text-[var(--sys-accent-text)]">
               Top {Math.max(1, 100 - percentile)}%
             </div>
             <div className="text-[12px] text-slate-500 dark:text-slate-400">
@@ -83,13 +83,13 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
             Association Rankings
           </h2>
 
-          <div className="inline-flex items-center p-0.5 rounded-xl bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08]">
+          <div className="inline-flex items-center p-0.5 rounded-[4px] bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08]">
             <button
               type="button"
               onClick={() => setScope('global')}
-              className={`px-3.5 py-1.5 text-[12px] font-semibold rounded-lg whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-1.5 text-[12px] font-semibold rounded-[3px] whitespace-nowrap transition-colors ${
                 scope === 'global'
-                  ? 'bg-[#3B82F6] text-white'
+                  ? 'bg-[var(--sys-accent-strong)] text-white'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -98,9 +98,9 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
             <button
               type="button"
               onClick={() => setScope('friends')}
-              className={`px-3.5 py-1.5 text-[12px] font-semibold rounded-lg whitespace-nowrap transition-colors ${
+              className={`px-3.5 py-1.5 text-[12px] font-semibold rounded-[3px] whitespace-nowrap transition-colors ${
                 scope === 'friends'
-                  ? 'bg-[#3B82F6] text-white'
+                  ? 'bg-[var(--sys-accent-strong)] text-white'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
@@ -122,7 +122,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search hunter or guild"
               aria-label="Search hunter or guild"
-              className="w-full min-h-[40px] pl-9 pr-3 rounded-xl border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6]"
+              className="w-full min-h-[40px] pl-9 pr-3 rounded-[4px] border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             />
           </div>
 
@@ -132,9 +132,9 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                 key={tier}
                 type="button"
                 onClick={() => setRankFilter(tier)}
-                className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-lg border whitespace-nowrap shrink-0 transition-colors ${
+                className={`px-2.5 py-1.5 text-[11px] font-semibold rounded-[4px] border whitespace-nowrap shrink-0 transition-colors ${
                   rankFilter === tier
-                    ? 'border-[#3B82F6] bg-[#3B82F6]/10 text-[#3B82F6]'
+                    ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.12)] text-[var(--sys-accent-text)]'
                     : 'border-slate-200 dark:border-white/[0.08] bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -168,9 +168,9 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
               return (
                 <div
                   key={entry.id}
-                  className={`grid grid-cols-[32px_1fr_66px_58px_36px] gap-2 items-center py-3 -mx-2 px-2 rounded-xl ${
+                  className={`grid grid-cols-[32px_1fr_66px_58px_36px] gap-2 items-center py-3 -mx-2 px-2 rounded-[4px] ${
                     entry.isCurrentUser
-                      ? 'bg-[#3B82F6]/10 border border-[#3B82F6]/35 my-1'
+                      ? 'bg-[rgba(var(--sys-accent-rgb),0.1)] border border-[rgba(var(--sys-accent-rgb),0.35)] my-1'
                       : ''
                   }`}
                 >
@@ -182,7 +182,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                     <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
                       {entry.name}
                       {entry.isCurrentUser && (
-                        <span className="text-[#3B82F6] font-medium ml-1.5">(You)</span>
+                        <span className="text-[var(--sys-accent-text)] font-medium ml-1.5">(You)</span>
                       )}
                     </div>
                     <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
@@ -191,7 +191,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                   </div>
 
                   <div className="text-right">
-                    <span className="inline-block px-2 py-0.5 rounded-lg border border-slate-200 dark:border-white/[0.08] text-[11px] font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                    <span className="inline-block px-2 py-0.5 rounded-[4px] border border-slate-200 dark:border-white/[0.08] text-[11px] font-semibold tabular-nums text-slate-800 dark:text-slate-200">
                       {entry.rank.replace('-Rank', '')}
                     </span>
                   </div>
@@ -210,9 +210,9 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                             ? `Remove ${entry.name} from friends`
                             : `Add ${entry.name} to friends`
                         }
-                        className={`w-8 h-8 rounded-lg inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#3B82F6] ${
+                        className={`w-8 h-8 rounded-[4px] inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
                           entry.isFriend
-                            ? 'text-[#3B82F6] hover:bg-[#3B82F6]/10'
+                            ? 'text-[var(--sys-accent-text)] hover:bg-[rgba(var(--sys-accent-rgb),0.1)]'
                             : 'text-slate-400 hover:text-slate-900 dark:hover:text-white'
                         }`}
                       >

@@ -15,15 +15,15 @@ export function SystemWindowHeader({
 
   const boxBorder = isDanger
     ? 'border-[#EF4444]/60 bg-[#EF4444]/[0.06] dark:bg-[#EF4444]/[0.08]'
-    : 'border-[#2563EB]/45 dark:border-[#38BDF8]/45 bg-[#2563EB]/[0.04] dark:bg-[#38BDF8]/[0.05]';
+    : 'border-[rgba(var(--sys-accent-rgb),0.45)] bg-[rgba(var(--sys-accent-rgb),0.05)]';
 
   const iconColor = isDanger
     ? 'text-[#EF4444]'
-    : 'text-[#1D4ED8] dark:text-[#7DD3FC]';
+    : 'text-[var(--sys-accent-text)]';
 
   const titleColor = isDanger
     ? 'text-[#DC2626] dark:text-[#FCA5A5] dark:system-text-danger-glow'
-    : 'text-[#0F172A] dark:text-[#E0F2FE] dark:system-text-glow';
+    : 'text-[#0F172A] dark:text-[#F0F7FF] dark:system-text-glow';
 
   return (
     <div className="flex items-center justify-between gap-2.5 mb-3.5">

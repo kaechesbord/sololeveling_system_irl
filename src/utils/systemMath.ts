@@ -4,12 +4,15 @@ import {
   ExerciseVariantId,
   HunterRank,
   HunterStats,
+  TitleId,
 } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
+import { TITLES_BY_ID } from '@/src/data/rpgData';
 
 export const BASE_STAT_VALUE = 10;
-export const MAX_SYSTEM_STONES = 2;
-export const STAT_POINTS_PER_LEVEL = 3;
+export const STAT_POINTS_PER_LEVEL = 2;
+export const SENSE_PROGRESS_PER_STAT = 3;
+export const INTEL_PROGRESS_PER_STAT = 6;
 export const STRIDE_KM_PER_STEP = 0.00076; // ~76 cm average running/jogging stride
 
 export function stepsToKm(steps: number): number {
@@ -30,37 +33,72 @@ export function getYesterdayDateKey(date: Date = new Date()): string {
 }
 
 /**
- * Balanced RPG XP Curve:
- * XP_needed = Math.floor(100 * Math.pow(currentLevel, 1.65))
+ * Balanced Logarithmic/Exponential RPG XP Curve (months of progression):
+ * XP_needed = Math.round(100 * Math.pow(level, 1.45))
  */
 export function getXpNeededForNextLevel(level: number): number {
-  return Math.floor(100 * Math.pow(Math.max(1, level), 1.65));
+  return Math.round(100 * Math.pow(Math.max(1, level), 1.45));
 }
 
 export function getHunterRank(level: number): HunterRank {
-  if (level >= 100) return 'National Level';
-  if (level >= 75) return 'S-Rank';
-  if (level >= 50) return 'A-Rank';
-  if (level >= 35) return 'B-Rank';
-  if (level >= 20) return 'C-Rank';
-  if (level >= 10) return 'D-Rank';
+  if (level >= 60) return 'National Level';
+  if (level >= 35) return 'S-Rank';
+  if (level >= 25) return 'A-Rank';
+  if (level >= 18) return 'B-Rank';
+  if (level >= 12) return 'C-Rank';
+  if (level >= 6) return 'D-Rank';
   return 'E-Rank';
 }
 
 export function getNextRankThreshold(level: number): { nextRank: HunterRank; targetLevel: number } | null {
-  if (level < 10) return { nextRank: 'D-Rank', targetLevel: 10 };
-  if (level < 20) return { nextRank: 'C-Rank', targetLevel: 20 };
-  if (level < 35) return { nextRank: 'B-Rank', targetLevel: 35 };
-  if (level < 50) return { nextRank: 'A-Rank', targetLevel: 50 };
-  if (level < 75) return { nextRank: 'S-Rank', targetLevel: 75 };
-  if (level < 100) return { nextRank: 'National Level', targetLevel: 100 };
+  if (level < 6) return { nextRank: 'D-Rank', targetLevel: 6 };
+  if (level < 12) return { nextRank: 'C-Rank', targetLevel: 12 };
+  if (level < 18) return { nextRank: 'B-Rank', targetLevel: 18 };
+  if (level < 25) return { nextRank: 'A-Rank', targetLevel: 25 };
+  if (level < 35) return { nextRank: 'S-Rank', targetLevel: 35 };
+  if (level < 60) return { nextRank: 'National Level', targetLevel: 60 };
   return null;
 }
 
-export function getStreakMultiplier(currentStreak: number, disciplineStat: number): number {
+// --- Functional Core Stat Helpers ---
+
+/** Strength: +2% XP per 5 Strength points on upper-body/strength exercises */
+export function getStrengthXpBonus(strength: number): number {
+  return Math.floor(Math.max(0, strength) / 5) * 0.02;
+}
+
+/** Agility: +2% XP & Gold efficiency per 5 Agility points on running/cardio */
+export function getAgilityEfficiencyBonus(agility: number): number {
+  return Math.floor(Math.max(0, agility) / 5) * 0.02;
+}
+
+/** Agility: reduces default rest-timer countdowns by 1s per 5 Agility points (min 15s) */
+export function getRestTimerSeconds(agility: number, baseSeconds = 60): number {
+  const reduction = Math.floor(Math.max(0, agility) / 5);
+  return Math.max(15, baseSeconds - reduction);
+}
+
+/** Vitality: Every 10 points grants +1 Max Fatigue Shield (starting at 1 shield at 10 VIT) */
+export function getMaxFatigueShields(vitality: number): number {
+  return Math.max(1, Math.floor(Math.max(10, vitality) / 10));
+}
+
+/** Sense: Higher Sense + Early Awakener title increases Hidden Quest trigger chance */
+export function getHiddenQuestChance(sense: number, equippedTitle: TitleId): number {
+  const baseChance = 0.18;
+  const senseBonus = Math.max(0, sense - BASE_STAT_VALUE) * 0.02;
+  const titleBonus = TITLES_BY_ID[equippedTitle]?.hiddenQuestBonusPct ?? 0;
+  return Math.min(0.8, Number((baseChance + senseBonus + titleBonus).toFixed(3)));
+}
+
+/** Intelligence: Every 5 INT points grants +3% passive global Gold & XP multiplier */
+export function getIntelligenceGlobalBonus(intelligence: number): number {
+  return Math.floor(Math.max(0, intelligence) / 5) * 0.03;
+}
+
+export function getStreakMultiplier(currentStreak: number): number {
   const baseStreakBonus = Math.min(Math.max(0, currentStreak) * 0.05, 0.5);
-  const disciplineBonus = Math.max(0, disciplineStat - BASE_STAT_VALUE) * 0.005;
-  return Number((1 + baseStreakBonus + disciplineBonus).toFixed(3));
+  return Number((1 + baseStreakBonus).toFixed(3));
 }
 
 export function getDifficultyFactor(difficulty: DifficultyMode): number {
@@ -68,38 +106,96 @@ export function getDifficultyFactor(difficulty: DifficultyMode): number {
     case 'beginner':
       return 0.75;
     case 'athlete':
-      return 1.35;
+      return 1.2;
     case 'standard':
     default:
       return 1.0;
   }
 }
 
+export function getDifficultyRewardFactor(difficulty: DifficultyMode): number {
+  switch (difficulty) {
+    case 'beginner':
+      return 0.9;
+    case 'athlete':
+      return 1.1;
+    case 'standard':
+    default:
+      return 1.0;
+  }
+}
+
+/**
+ * Diminishing-returns exercise scaling with hard realistic daily volume caps:
+ * Early levels grow ~+2-3 reps/level, tapering toward +1/level and capping smoothly.
+ */
 export function getTargetForVariant(
   variantId: ExerciseVariantId,
   level: number,
-  difficulty: DifficultyMode
+  difficulty: DifficultyMode,
+  options?: {
+    jobChangeActive?: boolean;
+    manaReduced?: boolean;
+  }
 ): number {
   const meta = EXERCISE_CATALOG[variantId];
   const factor = getDifficultyFactor(difficulty);
   const lvlOffset = Math.max(0, level - 1);
-  const raw = meta.baseTarget + Math.floor(lvlOffset * meta.levelIncrement);
-  const scaled = raw * factor;
+
+  // Asymptotic curve: reaches ~50% of cap delta by Lv 16, ~75% by Lv 32
+  const growthRatio = 1 - Math.exp(-0.044 * lvlOffset);
+  const baseScaled = meta.baseTarget + (meta.maxTarget - meta.baseTarget) * growthRatio;
+  let resolved = Math.min(meta.maxTarget, baseScaled * factor);
+
+  // Job Change Quest: flat +15% escalation across all 4 consecutive days
+  if (options?.jobChangeActive) {
+    resolved = resolved * 1.15;
+  }
+
+  // Mana Potion: -25% single-day target reduction
+  if (options?.manaReduced) {
+    resolved = resolved * 0.75;
+  }
 
   if (meta.unit === 'steps') {
-    const rounded = Math.round(scaled / 250) * 250;
-    return Math.min(meta.maxTarget, Math.max(1000, rounded));
+    const rounded = Math.round(resolved / 250) * 250;
+    const minSteps = options?.manaReduced ? 500 : 1000;
+    const hardCap = options?.jobChangeActive ? Math.round(meta.maxTarget * 1.15) : meta.maxTarget;
+    return Math.min(hardCap, Math.max(minSteps, rounded));
   }
+
   if (meta.unit === 's') {
-    const rounded = Math.round(scaled / 5) * 5;
-    return Math.min(meta.maxTarget, Math.max(25, rounded));
+    const rounded = Math.round(resolved / 5) * 5;
+    const minSec = options?.manaReduced ? 15 : 25;
+    const hardCap = options?.jobChangeActive ? Math.round(meta.maxTarget * 1.15) : meta.maxTarget;
+    return Math.min(hardCap, Math.max(minSec, rounded));
   }
-  return Math.min(meta.maxTarget, Math.max(6, Math.round(scaled)));
+
+  const minReps = options?.manaReduced ? 5 : 8;
+  const hardCap = options?.jobChangeActive ? Math.round(meta.maxTarget * 1.15) : meta.maxTarget;
+  return Math.min(hardCap, Math.max(minReps, Math.round(resolved)));
+}
+
+export function isTier2Unlocked(
+  variantId: ExerciseVariantId,
+  level: number,
+  difficulty: DifficultyMode,
+  strength: number
+): boolean {
+  const meta = EXERCISE_CATALOG[variantId];
+  if (meta.tier === 1) return true;
+  if (strength >= 15) return true;
+  if (meta.tier1Counterpart) {
+    const tier1Meta = EXERCISE_CATALOG[meta.tier1Counterpart];
+    const currentTier1Target = getTargetForVariant(meta.tier1Counterpart, level, difficulty);
+    if (currentTier1Target >= tier1Meta.maxTarget) return true;
+  }
+  return false;
 }
 
 /**
  * Deterministic daily rotation across accessible muscle-group variants
- * so every day hits Push + Pull/Posterior + Legs/Core + Running with fresh variety.
+ * (keeps Tier 1 accessible exercises in automatic rotation; Tier 2 selectable via Swap).
  */
 export function getDailyVariantRotation(
   dateKey: string,
@@ -138,39 +234,91 @@ export function getDailyVariantRotation(
 
 export function getSlotBaseXp(
   slot: ExerciseSlot,
+  variantId: ExerciseVariantId,
   stats: HunterStats,
   difficulty: DifficultyMode,
-  penaltyActive: boolean
+  penaltyActive: boolean,
+  equippedTitle: TitleId = 'awakened',
+  xpBoostActive = false
 ): number {
-  const base = 15;
-  const diffFactor = getDifficultyFactor(difficulty);
+  const base = 10; // 4 slots * 10 = 40 XP; + 60 XP Clear Bonus = 100 XP base Daily Quest
+  const meta = EXERCISE_CATALOG[variantId];
+  const tier2Mult = meta.tier === 2 ? 1.25 : 1.0;
 
   let statBonus = 0;
-  if (slot === 'push' || slot === 'pull_posterior') {
-    statBonus = Math.max(0, stats.strength - BASE_STAT_VALUE) * 0.02;
-  } else if (slot === 'cardio_run') {
-    statBonus = Math.max(0, stats.endurance - BASE_STAT_VALUE) * 0.02;
-  } else {
-    statBonus = Math.max(0, stats.discipline - BASE_STAT_VALUE) * 0.015;
+  if (slot === 'push' || slot === 'pull_posterior' || slot === 'legs_core') {
+    statBonus += getStrengthXpBonus(stats.strength);
+  }
+  if (slot === 'cardio_run') {
+    statBonus += getAgilityEfficiencyBonus(stats.agility);
   }
 
+  const intBonus = getIntelligenceGlobalBonus(stats.intelligence);
+  const titleDef = TITLES_BY_ID[equippedTitle];
+  const titleXpBonus =
+    (titleDef?.xpBonusPct ?? 0) + (titleDef?.strAgiXpBonusPct ?? 0);
+
+  const diffFactor = getDifficultyRewardFactor(difficulty);
   const penaltyFactor = penaltyActive ? 0.5 : 1.0;
-  return Math.max(5, Math.round(base * diffFactor * (1 + statBonus) * penaltyFactor));
+  const boostFactor = xpBoostActive ? 2.0 : 1.0;
+
+  return Math.max(
+    4,
+    Math.round(
+      base *
+        tier2Mult *
+        diffFactor *
+        (1 + statBonus + intBonus + titleXpBonus) *
+        penaltyFactor *
+        boostFactor
+    )
+  );
 }
 
 export function getDailyClearBonusXp(
-  level: number,
   currentStreak: number,
   stats: HunterStats,
   difficulty: DifficultyMode,
-  penaltyActive: boolean
+  penaltyActive: boolean,
+  equippedTitle: TitleId = 'awakened',
+  xpBoostActive = false
 ): number {
-  const baseClear = 50 + Math.floor((level - 1) * 18);
-  const multiplier = getStreakMultiplier(currentStreak, stats.discipline);
-  const diffFactor = getDifficultyFactor(difficulty);
+  const baseClear = 60; // Combined with 4 * 10 slot XP = 100 XP base Daily Quest
+  const streakMult = getStreakMultiplier(currentStreak);
+  const intBonus = getIntelligenceGlobalBonus(stats.intelligence);
+  const titleXpBonus = TITLES_BY_ID[equippedTitle]?.xpBonusPct ?? 0;
+  const diffFactor = getDifficultyRewardFactor(difficulty);
+  const penaltyFactor = penaltyActive ? 0.5 : 1.0;
+  const boostFactor = xpBoostActive ? 2.0 : 1.0;
+
+  return Math.round(
+    baseClear *
+      streakMult *
+      diffFactor *
+      (1 + intBonus + titleXpBonus) *
+      penaltyFactor *
+      boostFactor
+  );
+}
+
+export function getDailyClearGold(
+  currentStreak: number,
+  stats: HunterStats,
+  penaltyActive: boolean,
+  equippedTitle: TitleId = 'awakened',
+  includesRunning = false
+): number {
+  const baseGold = 35;
+  const intBonus = getIntelligenceGlobalBonus(stats.intelligence);
+  const agiBonus = includesRunning ? getAgilityEfficiencyBonus(stats.agility) : 0;
+  const titleGoldBonus = TITLES_BY_ID[equippedTitle]?.goldBonusPct ?? 0;
+  const streakBonus = Math.min(0.25, Math.max(0, currentStreak) * 0.01);
   const penaltyFactor = penaltyActive ? 0.5 : 1.0;
 
-  return Math.round(baseClear * multiplier * diffFactor * penaltyFactor);
+  return Math.max(
+    10,
+    Math.round(baseGold * (1 + intBonus + agiBonus + titleGoldBonus + streakBonus) * penaltyFactor)
+  );
 }
 
 export function applyXpAndLevelUp(

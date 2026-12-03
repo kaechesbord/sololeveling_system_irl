@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import {
   CheckSquare,
+  Coins,
   Flame,
   Moon,
   Settings,
+  ShoppingBag,
   Sun,
   Trophy,
   User,
@@ -12,8 +14,10 @@ import { TabId } from '@/src/types/system';
 import { getHunterRank } from '@/src/utils/systemMath';
 import { useSystemState } from '@/src/hooks/useSystemState';
 import { SystemAlertBanner } from '@/src/components/SystemAlertBanner';
+import { BlessedBoxModal } from '@/src/components/ui/BlessedBoxModal';
 import { QuestScreen } from '@/src/components/screens/QuestScreen';
 import { StatusScreen } from '@/src/components/screens/StatusScreen';
+import { ShopScreen } from '@/src/components/screens/ShopScreen';
 import { RankingsScreen } from '@/src/components/screens/RankingsScreen';
 import { SystemScreen } from '@/src/components/screens/SystemScreen';
 
@@ -23,6 +27,8 @@ export default function App() {
     state,
     alerts,
     pushPermission,
+    lastBlessedReward,
+    clearBlessedReward,
     enablePushNotifications,
     dismissAlert,
     logSlot,
@@ -31,8 +37,26 @@ export default function App() {
     swapSlotVariant,
     shuffleDailyRotation,
     claimDailyClear,
+    checkInHabit,
+    scanForHiddenQuest,
+    logHiddenQuest,
+    dismissHiddenQuest,
     logPenaltyTask,
     allocateStat,
+    buyShopItem,
+    useManaPotion,
+    useElixirOfLife,
+    useStealthStone,
+    useDungeonKey,
+    openBlessedBox,
+    logBossRaidTask,
+    claimBossRaid,
+    equipTitle,
+    startJobChangeQuest,
+    setCustomTheme,
+    saveWorkoutPreset,
+    applyWorkoutPreset,
+    deleteWorkoutPreset,
     toggleKneePushups,
     setPreferPlankOverRun,
     setDifficulty,
@@ -47,8 +71,9 @@ export default function App() {
     resetSystemProfile,
   } = useSystemState();
 
-  const { profile } = state;
+  const { profile, inventory } = state;
   const rank = getHunterRank(profile.level);
+  const totalInventoryCount = Object.values(inventory).reduce((sum, n) => sum + (n ?? 0), 0);
 
   const navItems: {
     id: TabId;
@@ -59,47 +84,54 @@ export default function App() {
     {
       id: 'quest',
       label: 'Quest',
-      icon: <CheckSquare size={20} strokeWidth={1.75} />,
+      icon: <CheckSquare size={19} strokeWidth={1.75} />,
     },
     {
       id: 'status',
       label: 'Status',
-      icon: <User size={20} strokeWidth={1.75} />,
+      icon: <User size={19} strokeWidth={1.75} />,
       badge: profile.statPointsAvailable > 0 ? profile.statPointsAvailable : undefined,
     },
     {
+      id: 'shop',
+      label: 'Shop',
+      icon: <ShoppingBag size={19} strokeWidth={1.75} />,
+      badge: totalInventoryCount > 0 ? totalInventoryCount : undefined,
+    },
+    {
       id: 'rankings',
-      label: 'Rankings',
-      icon: <Trophy size={20} strokeWidth={1.75} />,
+      label: 'Ranks',
+      icon: <Trophy size={19} strokeWidth={1.75} />,
     },
     {
       id: 'system',
       label: 'System',
-      icon: <Settings size={20} strokeWidth={1.75} />,
+      icon: <Settings size={19} strokeWidth={1.75} />,
     },
   ];
 
   const tabTitles: Record<TabId, string> = {
     quest: 'Daily Quest',
     status: 'Hunter Status',
-    rankings: 'Association Rankings',
+    shop: 'System Shop',
+    rankings: 'Rankings',
     system: 'System Settings',
   };
 
   return (
     <div className="min-h-dvh system-canvas-bg text-[#0F172A] dark:text-[#F0F7FF] flex flex-col lg:flex-row transition-colors duration-150">
       {/* Desktop Sidebar Rail */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-300/80 dark:border-[#38BDF8]/25 bg-white dark:bg-[#050C1B] p-5 justify-between sticky top-0 h-dvh">
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:shrink-0 border-r border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] bg-white dark:bg-[var(--sys-surface-bar-dark)] p-5 justify-between sticky top-0 h-dvh">
         <div>
           <div className="flex items-center justify-between px-2 mb-6">
-            <span className="font-display text-[20px] font-bold tracking-[0.14em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow whitespace-nowrap shrink-0">
+            <span className="font-display text-[20px] font-bold tracking-[0.14em] uppercase text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow whitespace-nowrap shrink-0">
               System
             </span>
             <button
               type="button"
               onClick={() => setTheme(profile.theme === 'dark' ? 'light' : 'dark')}
               aria-label="Toggle color theme"
-              className="w-9 h-9 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-slate-50 dark:bg-[#0B172F] text-slate-600 dark:text-[#7DD3FC] hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+              className="w-9 h-9 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             >
               {profile.theme === 'dark' ? (
                 <Sun size={17} strokeWidth={1.75} />
@@ -118,10 +150,10 @@ export default function App() {
                   type="button"
                   onClick={() => setActiveTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
-                  className={`w-full min-h-[44px] px-3.5 rounded-[4px] border flex items-center justify-between gap-3 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] ${
+                  className={`w-full min-h-[44px] px-3.5 rounded-[4px] border flex items-center justify-between gap-3 text-[14px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
                     isActive
-                      ? 'border-[#38BDF8]/60 bg-[#2563EB]/10 dark:bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
-                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[#38BDF8]/10 hover:text-slate-900 dark:hover:text-white'
+                      ? 'border-[rgba(var(--sys-accent-rgb),0.6)] bg-[rgba(var(--sys-accent-rgb),0.14)] text-[var(--sys-accent-text)]'
+                      : 'border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-[rgba(var(--sys-accent-rgb),0.08)] hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-3 whitespace-nowrap">
@@ -129,7 +161,7 @@ export default function App() {
                     <span>{item.label}</span>
                   </span>
                   {item.badge !== undefined && (
-                    <span className="min-w-[20px] h-[20px] px-1.5 rounded-[3px] bg-[#2563EB] dark:bg-[#0EA5E9] text-white text-[11px] font-bold tabular-nums flex items-center justify-center">
+                    <span className="min-w-[20px] h-[20px] px-1.5 rounded-[3px] bg-[var(--sys-accent-strong)] text-white text-[11px] font-bold tabular-nums flex items-center justify-center">
                       {item.badge}
                     </span>
                   )}
@@ -140,18 +172,22 @@ export default function App() {
         </div>
 
         {/* Compact Hunter Summary Card at Sidebar Footer */}
-        <div className="p-4 rounded-[4px] border border-slate-300/80 dark:border-[#38BDF8]/25 bg-slate-50 dark:bg-[#071124]">
+        <div className="p-4 rounded-[4px] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] bg-slate-50 dark:bg-[var(--sys-surface-dark)] space-y-1.5">
           <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400 truncate">
-            {profile.name}
+            {profile.name} · {profile.hunterClass}
           </div>
-          <div className="flex items-center justify-between mt-1.5 tabular-nums">
+          <div className="flex items-center justify-between tabular-nums">
             <span className="text-[14px] font-bold text-slate-900 dark:text-white">
               {rank} · Lv. {profile.level}
             </span>
-            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[#3B82F6]">
-              <Flame size={16} strokeWidth={1.75} />
+            <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--sys-accent-text)]">
+              <Flame size={15} strokeWidth={1.75} />
               <span>{profile.currentStreak}d</span>
             </span>
+          </div>
+          <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--sys-accent-text)] tabular-nums">
+            <Coins size={13} strokeWidth={1.75} />
+            <span>{profile.gold.toLocaleString()} Gold</span>
           </div>
         </div>
       </aside>
@@ -163,20 +199,25 @@ export default function App() {
           style={{
             paddingTop: `max(env(safe-area-inset-top, 0px), ${profile.topInsetPx ?? 0}px)`,
           }}
-          className="lg:hidden sticky top-0 z-30 border-b border-slate-300/80 dark:border-[#38BDF8]/30 bg-white dark:bg-[#050C1B]"
+          className="lg:hidden sticky top-0 z-30 border-b border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-bar-dark)]"
         >
-          <div className="min-h-[54px] px-4 py-2 flex items-center justify-between gap-4">
-            <span className="font-display text-[17px] font-bold tracking-[0.06em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow whitespace-nowrap shrink-0">
+          <div className="min-h-[54px] px-4 py-2 flex items-center justify-between gap-2">
+            <span className="font-display text-[16px] font-bold tracking-[0.06em] uppercase text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow whitespace-nowrap truncate">
               {tabTitles[activeTab]}
             </span>
 
-            <div className="flex items-center gap-2.5 text-[12px] font-medium text-slate-500 dark:text-[#93C5FD] tabular-nums whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-2 text-[11.5px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums whitespace-nowrap shrink-0">
               <span>
-                {rank} · Lv. {profile.level}
+                {rank.replace('-Rank', '')} · Lv.{profile.level}
               </span>
               <span aria-hidden="true">·</span>
-              <span className="inline-flex items-center gap-1 text-slate-900 dark:text-[#E0F2FE] font-semibold">
-                <Flame size={16} strokeWidth={1.75} className="text-[#2563EB] dark:text-[#38BDF8]" />
+              <span className="inline-flex items-center gap-1 text-slate-900 dark:text-[#F0F7FF] font-semibold">
+                <Coins size={13} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+                <span>{profile.gold}</span>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="inline-flex items-center gap-0.5 text-slate-900 dark:text-[#F0F7FF] font-semibold">
+                <Flame size={14} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
                 <span>{profile.currentStreak}d</span>
               </span>
             </div>
@@ -184,16 +225,20 @@ export default function App() {
         </header>
 
         {/* Desktop Subheader */}
-        <header className="hidden lg:flex h-16 px-8 border-b border-slate-300/80 dark:border-[#38BDF8]/25 bg-white dark:bg-[#050C1B] items-center justify-between">
-          <h1 className="font-display text-[19px] font-bold tracking-[0.08em] uppercase text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow">
+        <header className="hidden lg:flex h-16 px-8 border-b border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] bg-white dark:bg-[var(--sys-surface-bar-dark)] items-center justify-between">
+          <h1 className="font-display text-[19px] font-bold tracking-[0.08em] uppercase text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow">
             {tabTitles[activeTab]}
           </h1>
-          <div className="flex items-center gap-3 text-[13px] text-slate-500 dark:text-[#93C5FD] tabular-nums">
+          <div className="flex items-center gap-3 text-[13px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
             <span>{rank}</span>
             <span aria-hidden="true">·</span>
             <span>Level {profile.level}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-semibold text-slate-900 dark:text-[#E0F2FE]">
+            <span className="font-semibold text-[var(--sys-accent-text)]">
+              {profile.gold.toLocaleString()} Gold
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="font-semibold text-slate-900 dark:text-[#F0F7FF]">
               {profile.currentStreak} Day Streak
             </span>
           </div>
@@ -212,6 +257,13 @@ export default function App() {
               onSwapSlotVariant={swapSlotVariant}
               onShuffleRotation={shuffleDailyRotation}
               onClaimDailyClear={claimDailyClear}
+              onCheckInHabit={checkInHabit}
+              onScanHiddenQuest={scanForHiddenQuest}
+              onLogHiddenQuest={logHiddenQuest}
+              onDismissHiddenQuest={dismissHiddenQuest}
+              onStartJobChange={startJobChangeQuest}
+              onLogBossRaidTask={logBossRaidTask}
+              onClaimBossRaid={claimBossRaid}
               onLogPenaltyTask={logPenaltyTask}
             />
           )}
@@ -221,6 +273,19 @@ export default function App() {
               state={state}
               onAllocateStat={allocateStat}
               onUpdateName={updateHunterName}
+              onEquipTitle={equipTitle}
+            />
+          )}
+
+          {activeTab === 'shop' && (
+            <ShopScreen
+              state={state}
+              onBuyItem={buyShopItem}
+              onUseManaPotion={useManaPotion}
+              onUseElixirOfLife={useElixirOfLife}
+              onUseStealthStone={useStealthStone}
+              onUseDungeonKey={useDungeonKey}
+              onOpenBlessedBox={openBlessedBox}
             />
           )}
 
@@ -239,6 +304,10 @@ export default function App() {
               onToggleKneePushups={toggleKneePushups}
               onSetPreferPlankOverRun={setPreferPlankOverRun}
               onSetTheme={setTheme}
+              onSetCustomTheme={setCustomTheme}
+              onSavePreset={saveWorkoutPreset}
+              onApplyPreset={applyWorkoutPreset}
+              onDeletePreset={deleteWorkoutPreset}
               onSetTopInsetPx={setTopInsetPx}
               onToggleEveningWarning={toggleSimulatedEveningWarning}
               onSimulateRollover={simulateDayRollover}
@@ -248,13 +317,13 @@ export default function App() {
         </main>
       </div>
 
-      {/* Mobile Bottom 4-Tab Navigation Bar (adapts to device bottom safe area) */}
+      {/* Mobile Bottom 5-Tab Navigation Bar */}
       <nav
         aria-label="Primary navigation"
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-300/80 dark:border-[#38BDF8]/30 bg-white dark:bg-[#050C1B]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-5 border-t border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-bar-dark)]"
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
@@ -264,33 +333,39 @@ export default function App() {
               type="button"
               onClick={() => setActiveTab(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#38BDF8] ${
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sys-accent)] ${
                 isActive
-                  ? 'text-[#2563EB] dark:text-[#7DD3FC]'
+                  ? 'text-[var(--sys-accent-text)]'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {isActive && (
                 <span
                   aria-hidden="true"
-                  className="absolute top-0 left-3 right-3 h-[2px] bg-gradient-to-r from-transparent via-[#38BDF8] to-transparent"
+                  style={{
+                    backgroundImage:
+                      'linear-gradient(to right, transparent, var(--sys-accent), transparent)',
+                  }}
+                  className="absolute top-0 left-2 right-2 h-[2px]"
                 />
               )}
               <div className="relative">
                 {item.icon}
                 {item.badge !== undefined && (
-                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-[3px] bg-[#2563EB] dark:bg-[#0EA5E9] text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
+                  <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-[3px] bg-[var(--sys-accent-strong)] text-white text-[10px] font-bold tabular-nums flex items-center justify-center">
                     {item.badge}
                   </span>
                 )}
               </div>
-              <span className="text-[11px] font-semibold tracking-tight whitespace-nowrap">
+              <span className="text-[10.5px] font-semibold tracking-tight whitespace-nowrap">
                 {item.label}
               </span>
             </button>
           );
         })}
       </nav>
+
+      <BlessedBoxModal reward={lastBlessedReward} onClose={clearBlessedReward} />
     </div>
   );
 }

@@ -1,29 +1,45 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
+  BlessedBoxReward,
+  BossRaidState,
+  CustomThemeMode,
+  DailyHabitsState,
   DailyQuestState,
   DifficultyMode,
   ExerciseSlot,
   ExerciseVariantId,
+  HiddenQuestState,
+  JobChangeState,
   ReminderSchedule,
+  ShopItemId,
   SlotProgress,
   StatKey,
   SystemAlert,
   SystemState,
   ThemeMode,
+  TitleId,
   VariantLogEntry,
+  WorkoutPreset,
 } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
+import { HIDDEN_QUEST_TEMPLATES, SHOP_ITEMS, TITLES_BY_ID } from '@/src/data/rpgData';
 import {
   applyXpAndLevelUp,
   BASE_STAT_VALUE,
+  getAgilityEfficiencyBonus,
   getCountdownToMidnight,
   getDailyClearBonusXp,
+  getDailyClearGold,
   getDailyVariantRotation,
+  getHiddenQuestChance,
+  getIntelligenceGlobalBonus,
   getLocalDateKey,
+  getMaxFatigueShields,
   getSlotBaseXp,
   getTargetForVariant,
   getYesterdayDateKey,
-  MAX_SYSTEM_STONES,
+  INTEL_PROGRESS_PER_STAT,
+  SENSE_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
 import {
   dispatchPushNotification,
@@ -66,16 +82,22 @@ function buildSlotFromVariantLogs(
   variantId: ExerciseVariantId,
   logs: Partial<Record<ExerciseVariantId, VariantLogEntry>> | undefined,
   level: number,
-  difficulty: DifficultyMode
+  difficulty: DifficultyMode,
+  jobChangeActive = false,
+  manaReduced = false
 ): SlotProgress {
   const entry = logs?.[variantId];
-  const defaultTarget = getTargetForVariant(variantId, level, difficulty);
+  const defaultTarget = getTargetForVariant(variantId, level, difficulty, {
+    jobChangeActive,
+    manaReduced,
+  });
   return {
     slot,
     variantId,
     completedValue: entry?.completedValue ?? 0,
     targetValue: entry?.customTargetValue ?? defaultTarget,
     xpAwarded: entry?.xpAwarded ?? false,
+    manaReduced,
   };
 }
 
@@ -85,7 +107,8 @@ function createDailyQuestForDate(
   difficulty: DifficultyMode,
   useKneePushups: boolean,
   preferPlankOverRun: boolean,
-  rotationSeed = 0
+  rotationSeed = 0,
+  jobChangeActive = false
 ): DailyQuestState {
   const variants = getDailyVariantRotation(
     dateKey,
@@ -100,8 +123,11 @@ function createDailyQuestForDate(
       slot,
       variantId,
       completedValue: 0,
-      targetValue: getTargetForVariant(variantId, level, difficulty),
+      targetValue: getTargetForVariant(variantId, level, difficulty, {
+        jobChangeActive,
+      }),
       xpAwarded: false,
+      manaReduced: false,
     };
   };
 
@@ -116,6 +142,21 @@ function createDailyQuestForDate(
     variantLogs: {},
     dailyClearClaimed: false,
     claimedXpAmount: 0,
+    claimedGoldAmount: 0,
+    senseRollAttempted: false,
+  };
+}
+
+function createInitialBossRaid(): BossRaidState {
+  return {
+    active: false,
+    startedAt: null,
+    expiresAt: null,
+    pushupsDone: 0,
+    squatsDone: 0,
+    coreDone: 0,
+    targetTotal: 260,
+    claimed: false,
   };
 }
 
@@ -125,22 +166,33 @@ function createInitialState(): SystemState {
     profile: {
       id: 'hunter-player',
       name: 'Player 01',
-      title: 'Awakened Division',
+      hunterClass: 'E-Rank Hunter',
+      title: 'Awakened',
       level: 1,
       currentXp: 0,
       totalXpEarned: 0,
+      gold: 0,
       statPointsAvailable: 0,
       stats: {
         strength: BASE_STAT_VALUE,
-        endurance: BASE_STAT_VALUE,
-        discipline: BASE_STAT_VALUE,
+        agility: BASE_STAT_VALUE,
+        vitality: BASE_STAT_VALUE,
+        sense: BASE_STAT_VALUE,
+        intelligence: BASE_STAT_VALUE,
       },
+      senseProgress: 0,
+      intelProgress: 0,
       currentStreak: 0,
-      systemStones: 0,
+      systemStones: 1,
+      fatigueShields: {
+        current: 1,
+        streakCycleDays: 0,
+      },
       difficulty: 'standard',
       useKneePushups: false,
       preferPlankOverRun: false,
       theme: 'dark',
+      customTheme: 'system_blue',
       topInsetPx: 0,
       highscores: {
         longestStreak: 0,
@@ -149,6 +201,9 @@ function createInitialState(): SystemState {
         totalLifetimeSteps: 0,
         totalLifetimeCardioSeconds: 0,
         questsCleared: 0,
+        earlyClearsCount: 0,
+        penaltiesCleared: 0,
+        dungeonsCleared: 0,
       },
       reminders: [
         { id: 'morning', label: 'Morning Briefing', time: '08:30', enabled: true },
@@ -157,8 +212,16 @@ function createInitialState(): SystemState {
       ],
       friendIds: ['hunter-jinwoo', 'hunter-hae', 'hunter-jinho', 'hunter-kim', 'hunter-lee'],
       lastClearedDateKey: null,
+      customPresets: [],
     },
     dailyQuest: createDailyQuestForDate(today, 1, 'standard', false, false),
+    dailyHabits: {
+      dateKey: today,
+      hydrationMet: false,
+      sleepMet: false,
+    },
+    hiddenQuest: null,
+    bossRaid: createInitialBossRaid(),
     penaltyQuest: {
       active: false,
       triggeredDateKey: null,
@@ -169,7 +232,142 @@ function createInitialState(): SystemState {
         walkTargetSteps: 1500,
       },
     },
+    inventory: {
+      mana_potion: 0,
+      stealth_stone: 0,
+      blessed_box: 0,
+      dungeon_key: 0,
+      elixir_of_life: 0,
+    },
+    activeEffects: {
+      xpBoostUntil: null,
+      stealthUntil: null,
+      restPassDateKey: null,
+    },
+    titles: {
+      unlocked: ['awakened'],
+      equipped: 'awakened',
+    },
+    jobChangeState: {
+      status: 'locked',
+      daysCompleted: 0,
+      lastCompletedDateKey: null,
+    },
     simulatedEveningWarning: false,
+  };
+}
+
+function normalizeSystemState(raw: SystemState): SystemState {
+  const base = createInitialState();
+  const rawProfile = raw.profile as unknown as Record<string, unknown>;
+  const rawStats = (rawProfile?.stats ?? {}) as Record<string, number>;
+
+  const migratedStats = {
+    strength: rawStats.strength ?? BASE_STAT_VALUE,
+    agility: rawStats.agility ?? rawStats.endurance ?? BASE_STAT_VALUE,
+    vitality: rawStats.vitality ?? rawStats.endurance ?? BASE_STAT_VALUE,
+    sense: rawStats.sense ?? BASE_STAT_VALUE,
+    intelligence: rawStats.intelligence ?? rawStats.discipline ?? BASE_STAT_VALUE,
+  };
+
+  const maxShields = getMaxFatigueShields(migratedStats.vitality);
+  const legacyStones = raw.profile?.systemStones ?? 1;
+  const migratedShields = raw.profile?.fatigueShields ?? {
+    current: Math.max(0, Math.min(maxShields, legacyStones)),
+    streakCycleDays: (raw.profile?.currentStreak ?? 0) % 7,
+  };
+
+  const level = raw.profile?.level ?? 1;
+  const migratedJobState: JobChangeState = raw.jobChangeState ?? {
+    status: level >= 20 ? 'available' : 'locked',
+    daysCompleted: 0,
+    lastCompletedDateKey: null,
+  };
+
+  if (level >= 20 && migratedJobState.status === 'locked') {
+    migratedJobState.status = 'available';
+  }
+
+  const unlockedTitles = new Set<TitleId>(raw.titles?.unlocked ?? ['awakened']);
+  unlockedTitles.add('awakened');
+  if ((raw.profile?.highscores?.longestStreak ?? 0) >= 7) {
+    unlockedTitles.add('wolf_slayer');
+  }
+  if ((raw.profile?.highscores?.penaltiesCleared ?? 0) >= 1) {
+    unlockedTitles.add('overcame_adversity');
+  }
+  if ((raw.profile?.highscores?.earlyClearsCount ?? 0) >= 5) {
+    unlockedTitles.add('early_awakener');
+  }
+  if ((raw.profile?.highscores?.dungeonsCleared ?? 0) >= 1) {
+    unlockedTitles.add('dungeon_conqueror');
+  }
+  if (migratedJobState.status === 'completed') {
+    unlockedTitles.add('shadow_monarch');
+  }
+
+  const equippedTitle: TitleId = unlockedTitles.has(raw.titles?.equipped)
+    ? raw.titles.equipped
+    : 'awakened';
+
+  const normalizedDailyHabits: DailyHabitsState =
+    raw.dailyHabits && raw.dailyHabits.dateKey === raw.dailyQuest.dateKey
+      ? raw.dailyHabits
+      : {
+          dateKey: raw.dailyQuest.dateKey,
+          hydrationMet: false,
+          sleepMet: false,
+        };
+
+  return {
+    ...base,
+    ...raw,
+    profile: {
+      ...base.profile,
+      ...raw.profile,
+      hunterClass:
+        raw.profile?.hunterClass ??
+        (migratedJobState.status === 'completed' ? 'Shadow Monarch' : 'E-Rank Hunter'),
+      title: TITLES_BY_ID[equippedTitle]?.name ?? 'Awakened',
+      gold: raw.profile?.gold ?? 0,
+      stats: migratedStats,
+      senseProgress: raw.profile?.senseProgress ?? 0,
+      intelProgress: raw.profile?.intelProgress ?? 0,
+      fatigueShields: migratedShields,
+      systemStones: migratedShields.current,
+      customTheme:
+        migratedJobState.status === 'completed'
+          ? (raw.profile?.customTheme ?? 'system_blue')
+          : 'system_blue',
+      topInsetPx: raw.profile?.topInsetPx ?? 0,
+      customPresets: raw.profile?.customPresets ?? [],
+      highscores: {
+        ...base.profile.highscores,
+        ...raw.profile?.highscores,
+      },
+    },
+    dailyQuest: {
+      ...raw.dailyQuest,
+      variantLogs: raw.dailyQuest.variantLogs ?? {},
+      claimedGoldAmount: raw.dailyQuest.claimedGoldAmount ?? 0,
+      senseRollAttempted: raw.dailyQuest.senseRollAttempted ?? false,
+    },
+    dailyHabits: normalizedDailyHabits,
+    hiddenQuest: raw.hiddenQuest ?? null,
+    bossRaid: raw.bossRaid ?? createInitialBossRaid(),
+    inventory: {
+      ...base.inventory,
+      ...(raw.inventory ?? {}),
+    },
+    activeEffects: {
+      ...base.activeEffects,
+      ...(raw.activeEffects ?? {}),
+    },
+    titles: {
+      unlocked: Array.from(unlockedTitles),
+      equipped: equippedTitle,
+    },
+    jobChangeState: migratedJobState,
   };
 }
 
@@ -180,33 +378,90 @@ function processDayRollover(
   nextState: SystemState;
   rolloverAlert: SystemAlert | null;
 } {
-  if (state.dailyQuest.dateKey === targetDateKey) {
-    return { nextState: state, rolloverAlert: null };
+  const now = new Date();
+  let nextHidden = state.hiddenQuest;
+  if (nextHidden && nextHidden.dateKey !== targetDateKey) {
+    nextHidden = null;
   }
 
+  let nextBoss = state.bossRaid;
+  if (nextBoss.active && nextBoss.expiresAt && now.getTime() > nextBoss.expiresAt && !nextBoss.claimed) {
+    nextBoss = createInitialBossRaid();
+  }
+
+  const stealthActive =
+    state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > now.getTime();
+  const nextEffects = {
+    ...state.activeEffects,
+    xpBoostUntil:
+      state.activeEffects.xpBoostUntil && state.activeEffects.xpBoostUntil > now.getTime()
+        ? state.activeEffects.xpBoostUntil
+        : null,
+    stealthUntil: stealthActive ? state.activeEffects.stealthUntil : null,
+  };
+
+  if (state.dailyQuest.dateKey === targetDateKey) {
+    return {
+      nextState: {
+        ...state,
+        hiddenQuest: nextHidden,
+        bossRaid: nextBoss,
+        activeEffects: nextEffects,
+      },
+      rolloverAlert: null,
+    };
+  }
+
+  const prevDateKey = state.dailyQuest.dateKey;
   const yesterdayKey = getYesterdayDateKey(new Date(`${targetDateKey}T12:00:00`));
+  const usedRestPass = state.activeEffects.restPassDateKey === prevDateKey;
+  const hadStealthProtection =
+    state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > Date.now() - 86400000;
+
   const missedPreviousDay =
     !state.dailyQuest.dailyClearClaimed &&
-    state.profile.lastClearedDateKey !== state.dailyQuest.dateKey &&
+    !usedRestPass &&
+    !hadStealthProtection &&
+    state.profile.lastClearedDateKey !== prevDateKey &&
     (state.profile.currentStreak > 0 ||
-      state.dailyQuest.dateKey === yesterdayKey ||
+      prevDateKey === yesterdayKey ||
       Object.values(state.dailyQuest.slots).some((s) => s.completedValue > 0));
 
-  const nextProfile = { ...state.profile };
+  const nextProfile = {
+    ...state.profile,
+    fatigueShields: { ...state.profile.fatigueShields },
+  };
   let nextPenalty = { ...state.penaltyQuest };
+  let nextJobChange = { ...state.jobChangeState };
   let rolloverAlert: SystemAlert | null = null;
 
-  if (missedPreviousDay && !state.penaltyQuest.active) {
-    if (nextProfile.systemStones > 0 && nextProfile.currentStreak > 0) {
-      nextProfile.systemStones -= 1;
+  if (usedRestPass) {
+    rolloverAlert = {
+      id: `restpass-${Date.now()}`,
+      tone: 'info',
+      title: 'Recovery Rest Pass Honored',
+      message: `Streak of ${nextProfile.currentStreak} days preserved cleanly. New Daily Quest issued.`,
+    };
+  } else if (hadStealthProtection && !state.dailyQuest.dailyClearClaimed) {
+    rolloverAlert = {
+      id: `stealth-${Date.now()}`,
+      tone: 'info',
+      title: 'Stealth Stone Protection',
+      message: 'Penalty timer bypassed while Stealth Mode was active.',
+    };
+  } else if (missedPreviousDay && !state.penaltyQuest.active) {
+    if (nextProfile.fatigueShields.current > 0) {
+      nextProfile.fatigueShields.current -= 1;
+      nextProfile.systemStones = nextProfile.fatigueShields.current;
       rolloverAlert = {
-        id: `stone-${Date.now()}`,
+        id: `shield-${Date.now()}`,
         tone: 'info',
-        title: 'System Stone Consumed',
-        message: `Streak of ${nextProfile.currentStreak} days preserved after missed quest cycle.`,
+        title: 'Fatigue Shield Consumed',
+        message: `Vitality protected your ${nextProfile.currentStreak}d streak and prevented the Penalty Zone.`,
       };
     } else {
       nextProfile.currentStreak = 0;
+      nextProfile.fatigueShields.streakCycleDays = 0;
       nextPenalty = {
         active: true,
         triggeredDateKey: targetDateKey,
@@ -217,11 +472,19 @@ function processDayRollover(
           walkTargetSteps: 1500,
         },
       };
+      if (nextJobChange.status === 'active') {
+        nextJobChange = {
+          status: 'failed',
+          daysCompleted: 0,
+          lastCompletedDateKey: null,
+        };
+      }
       rolloverAlert = {
         id: `penalty-${Date.now()}`,
         tone: 'warning',
         title: 'Penalty Zone Activated',
-        message: 'Previous Daily Quest expired incomplete. Complete Penalty Recovery to restore full XP.',
+        message:
+          'Previous Daily Quest expired without a Fatigue Shield. Complete Penalty Recovery to restore full XP & Gold.',
       };
     }
   } else {
@@ -238,7 +501,9 @@ function processDayRollover(
     nextProfile.level,
     nextProfile.difficulty,
     nextProfile.useKneePushups,
-    nextProfile.preferPlankOverRun
+    nextProfile.preferPlankOverRun,
+    0,
+    nextJobChange.status === 'active'
   );
 
   return {
@@ -246,7 +511,19 @@ function processDayRollover(
       ...state,
       profile: nextProfile,
       dailyQuest: nextDaily,
+      dailyHabits: {
+        dateKey: targetDateKey,
+        hydrationMet: false,
+        sleepMet: false,
+      },
+      hiddenQuest: null,
+      bossRaid: nextBoss,
       penaltyQuest: nextPenalty,
+      activeEffects: {
+        ...nextEffects,
+        restPassDateKey: null,
+      },
+      jobChangeState: nextJobChange,
       simulatedEveningWarning: false,
     },
     rolloverAlert,
@@ -262,14 +539,44 @@ function loadInitialState(): { state: SystemState; initialAlert: SystemAlert | n
     if (!parsed?.profile || !parsed?.dailyQuest?.slots) {
       return { state: fallback, initialAlert: null };
     }
-    parsed.profile.topInsetPx = parsed.profile.topInsetPx ?? 0;
-    parsed.dailyQuest.variantLogs = parsed.dailyQuest.variantLogs ?? {};
+    const normalized = normalizeSystemState(parsed);
     const today = getLocalDateKey();
-    const { nextState, rolloverAlert } = processDayRollover(parsed, today);
+    const { nextState, rolloverAlert } = processDayRollover(normalized, today);
     return { state: nextState, initialAlert: rolloverAlert };
   } catch {
     return { state: fallback, initialAlert: null };
   }
+}
+
+function maybeSpawnHiddenQuest(
+  state: SystemState,
+  forceAttempt = false
+): { hiddenQuest: HiddenQuestState | null; triggered: boolean } {
+  if (state.hiddenQuest) {
+    return { hiddenQuest: state.hiddenQuest, triggered: false };
+  }
+  if (!forceAttempt && state.dailyQuest.senseRollAttempted) {
+    return { hiddenQuest: null, triggered: false };
+  }
+
+  const chance = getHiddenQuestChance(state.profile.stats.sense, state.titles.equipped);
+  if (Math.random() > chance) {
+    return { hiddenQuest: null, triggered: false };
+  }
+
+  const template =
+    HIDDEN_QUEST_TEMPLATES[Math.floor(Math.random() * HIDDEN_QUEST_TEMPLATES.length)];
+  const now = Date.now();
+  const created: HiddenQuestState = {
+    ...template,
+    id: `hq-${now}`,
+    dateKey: state.dailyQuest.dateKey,
+    completedValue: 0,
+    expiresAt: now + 15 * 60 * 1000,
+    status: 'active',
+  };
+
+  return { hiddenQuest: created, triggered: true };
 }
 
 export function useSystemState() {
@@ -281,6 +588,7 @@ export function useSystemState() {
   const [pushPermission, setPushPermission] = useState<PushPermissionState>(() =>
     getPushPermissionState()
   );
+  const [lastBlessedReward, setLastBlessedReward] = useState<BlessedBoxReward | null>(null);
 
   const pushAlert = useCallback((alert: Omit<SystemAlert, 'id'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -291,15 +599,26 @@ export function useSystemState() {
     setAlerts((prev) => prev.filter((item) => item.id !== id));
   }, []);
 
+  const clearBlessedReward = useCallback(() => {
+    setLastBlessedReward(null);
+  }, []);
+
   const enablePushNotifications = useCallback(async () => {
     const nextPerm = await requestPushPermission();
     setPushPermission(nextPerm);
     if (nextPerm === 'granted') {
+      const stealthActive =
+        state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > Date.now();
       if (isNativeNotificationPlatform()) {
-        await syncNativeDailyReminders(state.profile.reminders);
+        const effectiveReminders = stealthActive
+          ? state.profile.reminders.map((r) => ({ ...r, enabled: false }))
+          : state.profile.reminders;
+        await syncNativeDailyReminders(effectiveReminders);
         await scheduleNativeTestNotification({
           title: 'System Push Alerts Active',
-          body: 'Daily Morning, Midday, and Evening reminders are now scheduled.',
+          body: stealthActive
+            ? 'Push enabled (currently paused while Stealth Stone is active).'
+            : 'Daily Morning, Midday, and Evening reminders are now scheduled.',
           delayMs: 1500,
         });
       } else {
@@ -326,16 +645,22 @@ export function useSystemState() {
       });
     }
     return nextPerm;
-  }, [pushAlert, state.profile.reminders]);
+  }, [pushAlert, state.activeEffects.stealthUntil, state.profile.reminders]);
 
   useEffect(() => {
     let mounted = true;
+    const stealthActive =
+      state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > Date.now();
+
     if (isNativeNotificationPlatform()) {
       syncPushPermissionState().then((perm) => {
         if (!mounted) return;
         setPushPermission(perm);
         if (perm === 'granted') {
-          syncNativeDailyReminders(state.profile.reminders);
+          const effective = stealthActive
+            ? state.profile.reminders.map((r) => ({ ...r, enabled: false }))
+            : state.profile.reminders;
+          syncNativeDailyReminders(effective);
         }
       });
     } else {
@@ -351,7 +676,12 @@ export function useSystemState() {
 
   useEffect(() => {
     const isDark = state.profile.theme === 'dark';
+    const isMonarch =
+      state.jobChangeState.status === 'completed' &&
+      state.profile.customTheme === 'shadow_monarch';
     document.documentElement.classList.toggle('dark', isDark);
+    document.documentElement.classList.toggle('theme-monarch', isMonarch);
+
     const snapshot: SystemState = {
       ...state,
       lastSavedAt: Date.now(),
@@ -362,29 +692,81 @@ export function useSystemState() {
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = new Date();
+      const nowMs = now.getTime();
       const today = getLocalDateKey(now);
 
       setState((prev) => {
-        if (prev.dailyQuest.dateKey === today) return prev;
-        const { nextState, rolloverAlert } = processDayRollover(prev, today);
-        if (rolloverAlert) {
-          setAlerts((curr) => [rolloverAlert, ...curr].slice(0, 3));
-          dispatchPushNotification({
-            title: rolloverAlert.title,
-            body: rolloverAlert.message,
-            tag: `rollover-${today}`,
-            urgent: rolloverAlert.tone === 'warning',
-          });
+        let updated = prev;
+        let changed = false;
+
+        // Expire Hidden Quest if 15-minute window elapsed
+        if (
+          updated.hiddenQuest &&
+          updated.hiddenQuest.status === 'active' &&
+          nowMs >= updated.hiddenQuest.expiresAt
+        ) {
+          updated = {
+            ...updated,
+            hiddenQuest: { ...updated.hiddenQuest, status: 'expired' },
+          };
+          changed = true;
         }
-        return nextState;
+
+        // Clear expired Stealth Stone and restore native reminders
+        if (
+          updated.activeEffects.stealthUntil &&
+          nowMs >= updated.activeEffects.stealthUntil
+        ) {
+          updated = {
+            ...updated,
+            activeEffects: { ...updated.activeEffects, stealthUntil: null },
+          };
+          changed = true;
+          if (isNativeNotificationPlatform()) {
+            syncNativeDailyReminders(updated.profile.reminders);
+          }
+        }
+
+        // Clear expired 2x XP boost
+        if (
+          updated.activeEffects.xpBoostUntil &&
+          nowMs >= updated.activeEffects.xpBoostUntil
+        ) {
+          updated = {
+            ...updated,
+            activeEffects: { ...updated.activeEffects, xpBoostUntil: null },
+          };
+          changed = true;
+        }
+
+        if (updated.dailyQuest.dateKey !== today) {
+          const { nextState, rolloverAlert } = processDayRollover(updated, today);
+          if (rolloverAlert) {
+            setAlerts((curr) => [rolloverAlert, ...curr].slice(0, 3));
+            const stealthPaused =
+              nextState.activeEffects.stealthUntil !== null &&
+              nextState.activeEffects.stealthUntil > nowMs;
+            if (!stealthPaused) {
+              dispatchPushNotification({
+                title: rolloverAlert.title,
+                body: rolloverAlert.message,
+                tag: `rollover-${today}`,
+                urgent: rolloverAlert.tone === 'warning',
+              });
+            }
+          }
+          return nextState;
+        }
+
+        return changed ? updated : prev;
       });
 
-      // On native Capacitor builds, OS AlarmManager handles daily scheduled reminders in the background
-      if (isNativeNotificationPlatform()) {
+      const stealthPaused =
+        state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > nowMs;
+      if (isNativeNotificationPlatform() || stealthPaused) {
         return;
       }
 
-      // Web fallback: check scheduled Morning / Midday / Evening reminders against current HH:mm
       const currentHm = `${String(now.getHours()).padStart(2, '0')}:${String(
         now.getMinutes()
       ).padStart(2, '0')}`;
@@ -410,7 +792,7 @@ export function useSystemState() {
         sentMap[fireKey] = true;
         savePersistentItem(NOTIFIED_STORAGE_KEY, JSON.stringify(sentMap));
 
-        let title = reminder.label;
+        const title = reminder.label;
         let message = '';
         let urgent = false;
 
@@ -439,17 +821,26 @@ export function useSystemState() {
       });
     }, 15000);
     return () => window.clearInterval(timer);
-  }, [pushAlert, state.dailyQuest.slots, state.profile.reminders]);
+  }, [
+    pushAlert,
+    state.activeEffects.stealthUntil,
+    state.dailyQuest.slots,
+    state.profile.reminders,
+  ]);
 
   const applyCompletedValue = useCallback(
     (slot: ExerciseSlot, computeTargetValue: (currentCompleted: number) => number) => {
       let gainedLevelAlert: Omit<SystemAlert, 'id'> | null = null;
+      let hiddenQuestAlert: Omit<SystemAlert, 'id'> | null = null;
 
       setState((prev) => {
         if (prev.dailyQuest.dailyClearClaimed) return prev;
         const currentSlot = prev.dailyQuest.slots[slot];
         const meta = EXERCISE_CATALOG[currentSlot.variantId];
-        const clampedNext = Math.max(0, Math.round(computeTargetValue(currentSlot.completedValue)));
+        const clampedNext = Math.max(
+          0,
+          Math.round(computeTargetValue(currentSlot.completedValue))
+        );
 
         if (clampedNext === currentSlot.completedValue) return prev;
 
@@ -500,12 +891,19 @@ export function useSystemState() {
 
         nextProfile.highscores = nextHighscores;
 
+        let nextJobChange = prev.jobChangeState;
+
         if (hitTargetNow) {
+          const xpBoostActive =
+            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
           const baseXp = getSlotBaseXp(
             slot,
+            currentSlot.variantId,
             nextProfile.stats,
             nextProfile.difficulty,
-            prev.penaltyQuest.active
+            prev.penaltyQuest.active,
+            prev.titles.equipped,
+            xpBoostActive
           );
           const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
           nextProfile.level = leveled.newLevel;
@@ -513,11 +911,31 @@ export function useSystemState() {
           nextProfile.totalXpEarned += baseXp;
           nextProfile.statPointsAvailable += leveled.statPointsGained;
 
+          if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+            nextJobChange = { ...nextJobChange, status: 'available' };
+          }
+
           if (leveled.levelsGained > 0) {
             gainedLevelAlert = {
               tone: 'success',
               title: `Level Up · Level ${leveled.newLevel}`,
-              message: `Earned ${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
+              message: `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
+            };
+          }
+        }
+
+        // Roll once per day via Sense for a Sudden Hidden Quest
+        let nextHiddenQuest = prev.hiddenQuest;
+        let senseRollAttempted = prev.dailyQuest.senseRollAttempted;
+        if (!senseRollAttempted && actualDiff > 0) {
+          senseRollAttempted = true;
+          const rolled = maybeSpawnHiddenQuest(prev, false);
+          if (rolled.triggered && rolled.hiddenQuest) {
+            nextHiddenQuest = rolled.hiddenQuest;
+            hiddenQuestAlert = {
+              tone: 'info',
+              title: 'Sudden Quest Detected (Sense)',
+              message: `${rolled.hiddenQuest.title}: Complete ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} within 15 minutes.`,
             };
           }
         }
@@ -529,13 +947,15 @@ export function useSystemState() {
             ...prev.dailyQuest,
             slots: updatedSlots,
             variantLogs: updatedVariantLogs,
+            senseRollAttempted,
           },
+          hiddenQuest: nextHiddenQuest,
+          jobChangeState: nextJobChange,
         };
       });
 
-      if (gainedLevelAlert) {
-        pushAlert(gainedLevelAlert);
-      }
+      if (gainedLevelAlert) pushAlert(gainedLevelAlert);
+      if (hiddenQuestAlert) pushAlert(hiddenQuestAlert);
     },
     [pushAlert]
   );
@@ -565,7 +985,11 @@ export function useSystemState() {
         const defaultTarget = getTargetForVariant(
           currentSlot.variantId,
           prev.profile.level,
-          prev.profile.difficulty
+          prev.profile.difficulty,
+          {
+            jobChangeActive: prev.jobChangeState.status === 'active',
+            manaReduced: currentSlot.manaReduced,
+          }
         );
 
         const minTarget = meta.unit === 'steps' ? 100 : 1;
@@ -581,13 +1005,19 @@ export function useSystemState() {
 
         const hitTargetNow = currentSlot.completedValue >= resolvedTarget && !currentSlot.xpAwarded;
         const nextProfile = { ...prev.profile };
+        let nextJobChange = prev.jobChangeState;
 
         if (hitTargetNow) {
+          const xpBoostActive =
+            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
           const baseXp = getSlotBaseXp(
             slot,
+            currentSlot.variantId,
             nextProfile.stats,
             nextProfile.difficulty,
-            prev.penaltyQuest.active
+            prev.penaltyQuest.active,
+            prev.titles.equipped,
+            xpBoostActive
           );
           const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
           nextProfile.level = leveled.newLevel;
@@ -595,11 +1025,15 @@ export function useSystemState() {
           nextProfile.totalXpEarned += baseXp;
           nextProfile.statPointsAvailable += leveled.statPointsGained;
 
+          if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+            nextJobChange = { ...nextJobChange, status: 'available' };
+          }
+
           if (leveled.levelsGained > 0) {
             gainedLevelAlert = {
               tone: 'success',
               title: `Level Up · Level ${leveled.newLevel}`,
-              message: `Earned ${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
+              message: `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
             };
           }
         }
@@ -611,7 +1045,6 @@ export function useSystemState() {
           ...(nextTarget !== null ? { customTargetValue: resolvedTarget } : {}),
         };
 
-        // Keep existing customTargetValue cleared if nextTarget === null
         const nextVariantLogs = {
           ...(prev.dailyQuest.variantLogs ?? {}),
           [currentSlot.variantId]:
@@ -638,6 +1071,7 @@ export function useSystemState() {
             },
             variantLogs: nextVariantLogs,
           },
+          jobChangeState: nextJobChange,
         };
       });
 
@@ -648,38 +1082,36 @@ export function useSystemState() {
     [pushAlert]
   );
 
-  const swapSlotVariant = useCallback(
-    (slot: ExerciseSlot, variantId: ExerciseVariantId) => {
-      setState((prev) => {
-        if (prev.dailyQuest.dailyClearClaimed) return prev;
-        const prevSlot = prev.dailyQuest.slots[slot];
-        if (prevSlot.variantId === variantId) return prev;
+  const swapSlotVariant = useCallback((slot: ExerciseSlot, variantId: ExerciseVariantId) => {
+    setState((prev) => {
+      if (prev.dailyQuest.dailyClearClaimed) return prev;
+      const prevSlot = prev.dailyQuest.slots[slot];
+      if (prevSlot.variantId === variantId) return prev;
 
-        // Snapshot outgoing exercise so its logged reps/steps never get overwritten or lost
-        const nextLogs = snapshotSlotToLogs(prev.dailyQuest.variantLogs, prevSlot);
-        const restoredSlot = buildSlotFromVariantLogs(
-          slot,
-          variantId,
-          nextLogs,
-          prev.profile.level,
-          prev.profile.difficulty
-        );
+      const nextLogs = snapshotSlotToLogs(prev.dailyQuest.variantLogs, prevSlot);
+      const restoredSlot = buildSlotFromVariantLogs(
+        slot,
+        variantId,
+        nextLogs,
+        prev.profile.level,
+        prev.profile.difficulty,
+        prev.jobChangeState.status === 'active',
+        Boolean(prevSlot.manaReduced)
+      );
 
-        return {
-          ...prev,
-          dailyQuest: {
-            ...prev.dailyQuest,
-            slots: {
-              ...prev.dailyQuest.slots,
-              [slot]: restoredSlot,
-            },
-            variantLogs: nextLogs,
+      return {
+        ...prev,
+        dailyQuest: {
+          ...prev.dailyQuest,
+          slots: {
+            ...prev.dailyQuest.slots,
+            [slot]: restoredSlot,
           },
-        };
-      });
-    },
-    []
-  );
+          variantLogs: nextLogs,
+        },
+      };
+    });
+  }, []);
 
   const shuffleDailyRotation = useCallback(() => {
     setState((prev) => {
@@ -705,7 +1137,9 @@ export function useSystemState() {
           variantId,
           nextLogs,
           prev.profile.level,
-          prev.profile.difficulty
+          prev.profile.difficulty,
+          prev.jobChangeState.status === 'active',
+          Boolean(prev.dailyQuest.slots[slot].manaReduced)
         );
       });
 
@@ -730,60 +1164,169 @@ export function useSystemState() {
       );
       if (!allDone) return prev;
 
+      const now = new Date();
+      const isBefore10Am = now.getHours() < 10;
+      const xpBoostActive =
+        prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > now.getTime();
+
       const bonusXp = getDailyClearBonusXp(
-        prev.profile.level,
         prev.profile.currentStreak,
         prev.profile.stats,
         prev.profile.difficulty,
-        prev.penaltyQuest.active
+        prev.penaltyQuest.active,
+        prev.titles.equipped,
+        xpBoostActive
+      );
+
+      const includesRunning = prev.dailyQuest.slots.cardio_run.variantId === 'running';
+      const goldEarned = getDailyClearGold(
+        prev.profile.currentStreak,
+        prev.profile.stats,
+        prev.penaltyQuest.active,
+        prev.titles.equipped,
+        includesRunning
       );
 
       const newStreak = prev.profile.currentStreak + 1;
-      let nextStones = prev.profile.systemStones;
-      let earnedStone = false;
+      const maxShields = getMaxFatigueShields(prev.profile.stats.vitality);
+      const nextFatigue = { ...prev.profile.fatigueShields };
+      nextFatigue.streakCycleDays += 1;
 
-      if (newStreak > 0 && newStreak % 7 === 0 && nextStones < MAX_SYSTEM_STONES) {
-        nextStones += 1;
-        earnedStone = true;
+      const nextInventory = { ...prev.inventory };
+      let earnedMilestoneRewards = false;
+
+      if (nextFatigue.streakCycleDays >= 7) {
+        nextFatigue.streakCycleDays = 0;
+        if (nextFatigue.current < maxShields) {
+          nextFatigue.current += 1;
+        }
+        nextInventory.blessed_box += 1;
+        earnedMilestoneRewards = true;
+      }
+
+      // Sense progress for pre-10:00 AM clears
+      let nextSenseProgress = prev.profile.senseProgress;
+      let nextSenseStat = prev.profile.stats.sense;
+      let nextEarlyClears = prev.profile.highscores.earlyClearsCount;
+      let gainedSense = false;
+
+      if (isBefore10Am) {
+        nextEarlyClears += 1;
+        nextSenseProgress += 1;
+        if (nextSenseProgress >= SENSE_PROGRESS_PER_STAT) {
+          nextSenseProgress = 0;
+          nextSenseStat += 1;
+          gainedSense = true;
+        }
       }
 
       const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, bonusXp);
+      const nextLongestStreak = Math.max(prev.profile.highscores.longestStreak, newStreak);
 
-      outcomeAlert = {
-        tone: 'success',
-        title:
-          leveled.levelsGained > 0
-            ? `Daily Quest Cleared · Level ${leveled.newLevel}`
-            : 'Daily Quest Cleared',
-        message: earnedStone
-          ? `+${bonusXp} XP granted. 7-day milestone reached: +1 System Stone acquired.`
-          : leveled.levelsGained > 0
-            ? `+${bonusXp} XP granted and +${leveled.statPointsGained} Stat Points unlocked.`
-            : `+${bonusXp} XP granted. Current streak extended to ${newStreak} days.`,
-      };
+      // Unlock eligible titles
+      const nextUnlocked = new Set<TitleId>(prev.titles.unlocked);
+      if (nextLongestStreak >= 7) nextUnlocked.add('wolf_slayer');
+      if (nextEarlyClears >= 5) nextUnlocked.add('early_awakener');
+
+      // Job Change Quest progression
+      let nextJobChange = { ...prev.jobChangeState };
+      let nextHunterClass = prev.profile.hunterClass;
+      let extraJobStatPoints = 0;
+      let jobCompletedNow = false;
+      let nextEquippedTitle = prev.titles.equipped;
+
+      if (nextJobChange.status === 'active') {
+        const nextDays = nextJobChange.daysCompleted + 1;
+        if (nextDays >= 4) {
+          nextJobChange = {
+            status: 'completed',
+            daysCompleted: 4,
+            lastCompletedDateKey: prev.dailyQuest.dateKey,
+          };
+          nextHunterClass = 'Shadow Monarch';
+          extraJobStatPoints = 5;
+          nextUnlocked.add('shadow_monarch');
+          nextEquippedTitle = 'shadow_monarch';
+          jobCompletedNow = true;
+        } else {
+          nextJobChange = {
+            ...nextJobChange,
+            daysCompleted: nextDays,
+            lastCompletedDateKey: prev.dailyQuest.dateKey,
+          };
+        }
+      } else if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+        nextJobChange.status = 'available';
+      }
+
+      const totalNewStatPoints = leveled.statPointsGained + extraJobStatPoints;
+
+      if (jobCompletedNow) {
+        outcomeAlert = {
+          tone: 'success',
+          title: 'Job Change Complete: Shadow Monarch',
+          message:
+            '+5 Stat Points, Shadow Monarch Title, Violet Theme & Custom Workout Presets unlocked!',
+        };
+      } else if (earnedMilestoneRewards) {
+        outcomeAlert = {
+          tone: 'success',
+          title: `7-Day Milestone · +${bonusXp} XP · +${goldEarned} Gold`,
+          message:
+            'Received 1x Random Blessed Box in Inventory and regenerated Fatigue Shield.',
+        };
+      } else {
+        outcomeAlert = {
+          tone: 'success',
+          title:
+            leveled.levelsGained > 0
+              ? `Daily Quest Cleared · Level ${leveled.newLevel}`
+              : 'Daily Quest Cleared',
+          message: `+${bonusXp} XP & +${goldEarned} Gold earned.${
+            gainedSense ? ' Early Clear granted +1 Sense!' : ''
+          }${leveled.levelsGained > 0 ? ` +${totalNewStatPoints} Stat Points unlocked.` : ''}`,
+        };
+      }
 
       return {
         ...prev,
         profile: {
           ...prev.profile,
+          hunterClass: nextHunterClass,
+          title: TITLES_BY_ID[nextEquippedTitle]?.name ?? prev.profile.title,
           level: leveled.newLevel,
           currentXp: leveled.newXp,
           totalXpEarned: prev.profile.totalXpEarned + bonusXp,
-          statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+          gold: prev.profile.gold + goldEarned,
+          statPointsAvailable: prev.profile.statPointsAvailable + totalNewStatPoints,
+          stats: {
+            ...prev.profile.stats,
+            sense: nextSenseStat,
+          },
+          senseProgress: nextSenseProgress,
           currentStreak: newStreak,
-          systemStones: nextStones,
+          fatigueShields: nextFatigue,
+          systemStones: nextFatigue.current,
           lastClearedDateKey: prev.dailyQuest.dateKey,
           highscores: {
             ...prev.profile.highscores,
-            longestStreak: Math.max(prev.profile.highscores.longestStreak, newStreak),
+            longestStreak: nextLongestStreak,
             questsCleared: prev.profile.highscores.questsCleared + 1,
+            earlyClearsCount: nextEarlyClears,
           },
         },
         dailyQuest: {
           ...prev.dailyQuest,
           dailyClearClaimed: true,
           claimedXpAmount: bonusXp,
+          claimedGoldAmount: goldEarned,
         },
+        inventory: nextInventory,
+        titles: {
+          unlocked: Array.from(nextUnlocked),
+          equipped: nextEquippedTitle,
+        },
+        jobChangeState: nextJobChange,
         simulatedEveningWarning: false,
       };
     });
@@ -792,6 +1335,191 @@ export function useSystemState() {
       pushAlert(outcomeAlert);
     }
   }, [pushAlert]);
+
+  const checkInHabit = useCallback(
+    (habit: 'hydration' | 'sleep') => {
+      let habitAlert: Omit<SystemAlert, 'id'> | null = null;
+
+      setState((prev) => {
+        const current = prev.dailyHabits;
+        if (habit === 'hydration' && current.hydrationMet) return prev;
+        if (habit === 'sleep' && current.sleepMet) return prev;
+
+        const xpBoostActive =
+          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
+        const intMult = 1 + getIntelligenceGlobalBonus(prev.profile.stats.intelligence);
+        const titleXpMult = 1 + (TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0);
+        const titleGoldMult = 1 + (TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0);
+
+        const xpGain = Math.round(10 * intMult * titleXpMult * (xpBoostActive ? 2 : 1));
+        const goldGain = Math.round(5 * intMult * titleGoldMult);
+
+        let nextIntelProgress = prev.profile.intelProgress + 1;
+        let nextIntelStat = prev.profile.stats.intelligence;
+        let gainedIntel = false;
+
+        if (nextIntelProgress >= INTEL_PROGRESS_PER_STAT) {
+          nextIntelProgress = 0;
+          nextIntelStat += 1;
+          gainedIntel = true;
+        }
+
+        const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpGain);
+        let nextJobChange = prev.jobChangeState;
+        if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+          nextJobChange = { ...nextJobChange, status: 'available' };
+        }
+
+        habitAlert = {
+          tone: 'success',
+          title: habit === 'hydration' ? 'Hydration Goal Logged' : 'Recovery Sleep Logged',
+          message: `+${xpGain} XP & +${goldGain} Gold.${
+            gainedIntel
+              ? ' Discipline milestone reached: +1 Intelligence!'
+              : ` Intelligence progress (${nextIntelProgress}/${INTEL_PROGRESS_PER_STAT}).`
+          }`,
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            level: leveled.newLevel,
+            currentXp: leveled.newXp,
+            totalXpEarned: prev.profile.totalXpEarned + xpGain,
+            gold: prev.profile.gold + goldGain,
+            statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+            stats: {
+              ...prev.profile.stats,
+              intelligence: nextIntelStat,
+            },
+            intelProgress: nextIntelProgress,
+          },
+          dailyHabits: {
+            ...current,
+            hydrationMet: habit === 'hydration' ? true : current.hydrationMet,
+            sleepMet: habit === 'sleep' ? true : current.sleepMet,
+          },
+          jobChangeState: nextJobChange,
+        };
+      });
+
+      if (habitAlert) pushAlert(habitAlert);
+    },
+    [pushAlert]
+  );
+
+  const scanForHiddenQuest = useCallback(() => {
+    let resultAlert: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      if (prev.hiddenQuest || prev.dailyQuest.senseRollAttempted) return prev;
+      const rolled = maybeSpawnHiddenQuest(prev, true);
+
+      if (rolled.triggered && rolled.hiddenQuest) {
+        resultAlert = {
+          tone: 'success',
+          title: 'Sudden Quest Triggered!',
+          message: `${rolled.hiddenQuest.title}: ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} in 15m.`,
+        };
+      } else {
+        resultAlert = {
+          tone: 'info',
+          title: 'Sense Scan Complete',
+          message: 'No Sudden Quest anomalies detected nearby today. Upgrade Sense to raise detection odds.',
+        };
+      }
+
+      return {
+        ...prev,
+        dailyQuest: {
+          ...prev.dailyQuest,
+          senseRollAttempted: true,
+        },
+        hiddenQuest: rolled.hiddenQuest,
+      };
+    });
+
+    if (resultAlert) pushAlert(resultAlert);
+  }, [pushAlert]);
+
+  const logHiddenQuest = useCallback(
+    (delta: number) => {
+      let alertToPush: Omit<SystemAlert, 'id'> | null = null;
+
+      setState((prev) => {
+        const hq = prev.hiddenQuest;
+        if (!hq || hq.status !== 'active') return prev;
+        if (Date.now() >= hq.expiresAt) {
+          return {
+            ...prev,
+            hiddenQuest: { ...hq, status: 'expired' },
+          };
+        }
+
+        const nextValue = Math.max(0, Math.min(hq.targetValue, hq.completedValue + delta));
+        const completedNow = nextValue >= hq.targetValue;
+
+        if (!completedNow) {
+          return {
+            ...prev,
+            hiddenQuest: { ...hq, completedValue: nextValue },
+          };
+        }
+
+        const intBonus = getIntelligenceGlobalBonus(prev.profile.stats.intelligence);
+        const titleXpBonus = TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0;
+        const titleGoldBonus = TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0;
+        const xpBoost =
+          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now()
+            ? 2
+            : 1;
+
+        const xpReward = Math.round(hq.xpReward * (1 + intBonus + titleXpBonus) * xpBoost);
+        const goldReward = Math.round(hq.goldReward * (1 + intBonus + titleGoldBonus));
+
+        const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpReward);
+        let nextJobChange = prev.jobChangeState;
+        if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+          nextJobChange = { ...nextJobChange, status: 'available' };
+        }
+
+        alertToPush = {
+          tone: 'success',
+          title: 'Hidden Quest Cleared!',
+          message: `Awarded +${xpReward} XP & +${goldReward} Gold.`,
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            level: leveled.newLevel,
+            currentXp: leveled.newXp,
+            totalXpEarned: prev.profile.totalXpEarned + xpReward,
+            gold: prev.profile.gold + goldReward,
+            statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+          },
+          hiddenQuest: {
+            ...hq,
+            completedValue: nextValue,
+            status: 'completed',
+          },
+          jobChangeState: nextJobChange,
+        };
+      });
+
+      if (alertToPush) pushAlert(alertToPush);
+    },
+    [pushAlert]
+  );
+
+  const dismissHiddenQuest = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      hiddenQuest: null,
+    }));
+  }, []);
 
   const logPenaltyTask = useCallback(
     (task: 'mobility' | 'walk', delta: number) => {
@@ -817,16 +1545,33 @@ export function useSystemState() {
           tasks.mobilityMinutes >= tasks.mobilityTarget &&
           tasks.walkSteps >= tasks.walkTargetSteps;
 
+        const nextUnlocked = new Set<TitleId>(prev.titles.unlocked);
+        let nextPenaltiesCleared = prev.profile.highscores.penaltiesCleared;
+
         if (isResolved) {
+          nextPenaltiesCleared += 1;
+          nextUnlocked.add('overcame_adversity');
           clearedAlert = {
             tone: 'success',
             title: 'Penalty Recovery Complete',
-            message: 'Penalty Zone lifted. Full Daily Quest XP rate has been restored.',
+            message:
+              'Full XP rate restored. Title unlocked: "One Who Overcame Adversity".',
           };
         }
 
         return {
           ...prev,
+          profile: {
+            ...prev.profile,
+            highscores: {
+              ...prev.profile.highscores,
+              penaltiesCleared: nextPenaltiesCleared,
+            },
+          },
+          titles: {
+            ...prev.titles,
+            unlocked: Array.from(nextUnlocked),
+          },
           penaltyQuest: {
             ...prev.penaltyQuest,
             active: !isResolved,
@@ -845,15 +1590,457 @@ export function useSystemState() {
   const allocateStat = useCallback((statKey: StatKey) => {
     setState((prev) => {
       if (prev.profile.statPointsAvailable <= 0) return prev;
+      const oldVit = prev.profile.stats.vitality;
+      const newVal = prev.profile.stats[statKey] + 1;
+      const nextStats = {
+        ...prev.profile.stats,
+        [statKey]: newVal,
+      };
+
+      const nextFatigue = { ...prev.profile.fatigueShields };
+      if (statKey === 'vitality') {
+        const oldMax = getMaxFatigueShields(oldVit);
+        const newMax = getMaxFatigueShields(newVal);
+        if (newMax > oldMax) {
+          nextFatigue.current = Math.min(newMax, nextFatigue.current + (newMax - oldMax));
+        }
+      }
+
       return {
         ...prev,
         profile: {
           ...prev.profile,
           statPointsAvailable: prev.profile.statPointsAvailable - 1,
-          stats: {
-            ...prev.profile.stats,
-            [statKey]: prev.profile.stats[statKey] + 1,
+          stats: nextStats,
+          fatigueShields: nextFatigue,
+          systemStones: nextFatigue.current,
+        },
+      };
+    });
+  }, []);
+
+  // --- Shop & Inventory Actions ---
+
+  const buyShopItem = useCallback(
+    (itemId: ShopItemId) => {
+      let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+      setState((prev) => {
+        const item = SHOP_ITEMS.find((i) => i.id === itemId);
+        if (!item) return prev;
+        if (prev.profile.level < item.minLevel) {
+          alertToShow = {
+            tone: 'warning',
+            title: 'Level Requirement Not Met',
+            message: `${item.name} unlocks at Level ${item.minLevel}.`,
+          };
+          return prev;
+        }
+        if (prev.profile.gold < item.cost) {
+          alertToShow = {
+            tone: 'warning',
+            title: 'Insufficient Gold',
+            message: `You need ${item.cost} Gold to purchase ${item.name}.`,
+          };
+          return prev;
+        }
+
+        alertToShow = {
+          tone: 'success',
+          title: `Purchased: ${item.name}`,
+          message: `Added 1x ${item.name} to your Inventory.`,
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            gold: prev.profile.gold - item.cost,
           },
+          inventory: {
+            ...prev.inventory,
+            [itemId]: (prev.inventory[itemId] ?? 0) + 1,
+          },
+        };
+      });
+
+      if (alertToShow) pushAlert(alertToShow);
+    },
+    [pushAlert]
+  );
+
+  const useManaPotion = useCallback(
+    (slot: ExerciseSlot) => {
+      let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+      setState((prev) => {
+        if ((prev.inventory.mana_potion ?? 0) <= 0) return prev;
+        if (prev.dailyQuest.dailyClearClaimed) return prev;
+        const currentSlot = prev.dailyQuest.slots[slot];
+        if (currentSlot.manaReduced) {
+          alertToShow = {
+            tone: 'info',
+            title: 'Already Active on Slot',
+            message: 'Mana Potion has already reduced this exercise target today.',
+          };
+          return prev;
+        }
+
+        const reducedTarget = getTargetForVariant(
+          currentSlot.variantId,
+          prev.profile.level,
+          prev.profile.difficulty,
+          {
+            jobChangeActive: prev.jobChangeState.status === 'active',
+            manaReduced: true,
+          }
+        );
+
+        const hitTargetNow = currentSlot.completedValue >= reducedTarget && !currentSlot.xpAwarded;
+        const nextProfile = { ...prev.profile };
+        let nextJobChange = prev.jobChangeState;
+
+        if (hitTargetNow) {
+          const xpBoostActive =
+            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
+          const baseXp = getSlotBaseXp(
+            slot,
+            currentSlot.variantId,
+            nextProfile.stats,
+            nextProfile.difficulty,
+            prev.penaltyQuest.active,
+            prev.titles.equipped,
+            xpBoostActive
+          );
+          const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
+          nextProfile.level = leveled.newLevel;
+          nextProfile.currentXp = leveled.newXp;
+          nextProfile.totalXpEarned += baseXp;
+          nextProfile.statPointsAvailable += leveled.statPointsGained;
+          if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+            nextJobChange = { ...nextJobChange, status: 'available' };
+          }
+        }
+
+        const meta = EXERCISE_CATALOG[currentSlot.variantId];
+        alertToShow = {
+          tone: 'success',
+          title: 'Mana Potion Consumed',
+          message: `${meta.name} daily target reduced by 25% to ${reducedTarget.toLocaleString()} ${meta.unit}.`,
+        };
+
+        return {
+          ...prev,
+          profile: nextProfile,
+          inventory: {
+            ...prev.inventory,
+            mana_potion: prev.inventory.mana_potion - 1,
+          },
+          dailyQuest: {
+            ...prev.dailyQuest,
+            slots: {
+              ...prev.dailyQuest.slots,
+              [slot]: {
+                ...currentSlot,
+                targetValue: reducedTarget,
+                manaReduced: true,
+                xpAwarded: currentSlot.xpAwarded || hitTargetNow,
+              },
+            },
+          },
+          jobChangeState: nextJobChange,
+        };
+      });
+
+      if (alertToShow) pushAlert(alertToShow);
+    },
+    [pushAlert]
+  );
+
+  const useElixirOfLife = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      if ((prev.inventory.elixir_of_life ?? 0) <= 0) return prev;
+      if (prev.activeEffects.restPassDateKey === prev.dailyQuest.dateKey) {
+        alertToShow = {
+          tone: 'info',
+          title: 'Rest Pass Already Active',
+          message: 'Today is already marked as an excused recovery day.',
+        };
+        return prev;
+      }
+
+      alertToShow = {
+        tone: 'success',
+        title: 'Elixir of Life Activated',
+        message: 'Today is marked as an excused Rest Pass. Streak preserved with zero penalty at midnight.',
+      };
+
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          elixir_of_life: prev.inventory.elixir_of_life - 1,
+        },
+        activeEffects: {
+          ...prev.activeEffects,
+          restPassDateKey: prev.dailyQuest.dateKey,
+        },
+      };
+    });
+
+    if (alertToShow) pushAlert(alertToShow);
+  }, [pushAlert]);
+
+  const useStealthStone = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      if ((prev.inventory.stealth_stone ?? 0) <= 0) return prev;
+      const nextUntil = Date.now() + 24 * 60 * 60 * 1000;
+
+      if (isNativeNotificationPlatform()) {
+        syncNativeDailyReminders(
+          prev.profile.reminders.map((r) => ({ ...r, enabled: false }))
+        );
+      }
+
+      alertToShow = {
+        tone: 'success',
+        title: 'Stealth Stone Activated (24h)',
+        message: 'Reminder notifications and midnight penalty timers are paused for 24 hours.',
+      };
+
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          stealth_stone: prev.inventory.stealth_stone - 1,
+        },
+        activeEffects: {
+          ...prev.activeEffects,
+          stealthUntil: nextUntil,
+        },
+      };
+    });
+
+    if (alertToShow) pushAlert(alertToShow);
+  }, [pushAlert]);
+
+  const useDungeonKey = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      if ((prev.inventory.dungeon_key ?? 0) <= 0) return prev;
+      if (prev.bossRaid.active) {
+        alertToShow = {
+          tone: 'info',
+          title: 'Instant Dungeon Already Open',
+          message: 'Finish or wait out your current Boss Raid before opening another gate.',
+        };
+        return prev;
+      }
+
+      const now = Date.now();
+      alertToShow = {
+        tone: 'success',
+        title: 'Instant Dungeon Gate Opened',
+        message: '24-hour Boss Raid active on the Quest screen. Reach 260 combined reps for 3x XP & 150 Gold.',
+      };
+
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          dungeon_key: prev.inventory.dungeon_key - 1,
+        },
+        bossRaid: {
+          active: true,
+          startedAt: now,
+          expiresAt: now + 24 * 60 * 60 * 1000,
+          pushupsDone: 0,
+          squatsDone: 0,
+          coreDone: 0,
+          targetTotal: 260,
+          claimed: false,
+        },
+      };
+    });
+
+    if (alertToShow) pushAlert(alertToShow);
+  }, [pushAlert]);
+
+  const openBlessedBox = useCallback(() => {
+    let rewardOutcome: BlessedBoxReward | null = null;
+
+    setState((prev) => {
+      if ((prev.inventory.blessed_box ?? 0) <= 0) return prev;
+
+      const roll = Math.random();
+      const nextProfile = { ...prev.profile };
+      const nextInventory = {
+        ...prev.inventory,
+        blessed_box: prev.inventory.blessed_box - 1,
+      };
+      const nextEffects = { ...prev.activeEffects };
+
+      if (roll < 0.25) {
+        nextProfile.statPointsAvailable += 2;
+        rewardOutcome = {
+          id: `box-${Date.now()}`,
+          label: 'Blessing of Potential',
+          description: 'Allocated directly to your Status screen.',
+          rewardType: 'stat_points',
+          amountLabel: '+2 Stat Points',
+        };
+      } else if (roll < 0.5) {
+        nextProfile.gold += 150;
+        rewardOutcome = {
+          id: `box-${Date.now()}`,
+          label: 'System Treasury Cache',
+          description: 'Added to your Hunter Gold balance.',
+          rewardType: 'gold',
+          amountLabel: '+150 Gold',
+        };
+      } else if (roll < 0.75) {
+        nextInventory.mana_potion += 1;
+        rewardOutcome = {
+          id: `box-${Date.now()}`,
+          label: 'Alchemist Reserve',
+          description: 'Added 1x Mana Potion to Inventory.',
+          rewardType: 'mana_potion',
+          amountLabel: '1x Mana Potion',
+        };
+      } else {
+        const currentBoost =
+          nextEffects.xpBoostUntil && nextEffects.xpBoostUntil > Date.now()
+            ? nextEffects.xpBoostUntil
+            : Date.now();
+        nextEffects.xpBoostUntil = currentBoost + 24 * 60 * 60 * 1000;
+        rewardOutcome = {
+          id: `box-${Date.now()}`,
+          label: 'Monarch Surge Buff',
+          description: 'All exercise, habit, and clear XP doubled for 24 hours.',
+          rewardType: 'xp_boost',
+          amountLabel: '24h 2x XP Boost',
+        };
+      }
+
+      return {
+        ...prev,
+        profile: nextProfile,
+        inventory: nextInventory,
+        activeEffects: nextEffects,
+      };
+    });
+
+    if (rewardOutcome) {
+      setLastBlessedReward(rewardOutcome);
+    }
+  }, []);
+
+  // --- Instant Dungeon Boss Raid Actions ---
+
+  const logBossRaidTask = useCallback(
+    (exercise: 'pushups' | 'squats' | 'core', delta: number) => {
+      setState((prev) => {
+        if (!prev.bossRaid.active || prev.bossRaid.claimed) return prev;
+        const field =
+          exercise === 'pushups'
+            ? 'pushupsDone'
+            : exercise === 'squats'
+              ? 'squatsDone'
+              : 'coreDone';
+        const nextVal = Math.max(0, prev.bossRaid[field] + delta);
+        return {
+          ...prev,
+          bossRaid: {
+            ...prev.bossRaid,
+            [field]: nextVal,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const claimBossRaid = useCallback(() => {
+    let outcomeAlert: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      if (!prev.bossRaid.active || prev.bossRaid.claimed) return prev;
+      const totalDone =
+        prev.bossRaid.pushupsDone + prev.bossRaid.squatsDone + prev.bossRaid.coreDone;
+      if (totalDone < prev.bossRaid.targetTotal) return prev;
+
+      const agiMult = 1 + getAgilityEfficiencyBonus(prev.profile.stats.agility);
+      const intMult = 1 + getIntelligenceGlobalBonus(prev.profile.stats.intelligence);
+      const titleXpBonus = TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0;
+      const titleGoldBonus = TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0;
+
+      const xpReward = Math.round(300 * (1 + titleXpBonus) * intMult); // 3x base daily XP
+      const goldReward = Math.round(150 * agiMult * (1 + titleGoldBonus) * intMult);
+
+      const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpReward);
+      const nextUnlocked = new Set<TitleId>(prev.titles.unlocked);
+      nextUnlocked.add('dungeon_conqueror');
+
+      let nextJobChange = prev.jobChangeState;
+      if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+        nextJobChange = { ...nextJobChange, status: 'available' };
+      }
+
+      outcomeAlert = {
+        tone: 'success',
+        title: 'Boss Raid Cleared!',
+        message: `+${xpReward} XP, +${goldReward} Gold, and unlocked Title: "Dungeon Conqueror".`,
+      };
+
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          level: leveled.newLevel,
+          currentXp: leveled.newXp,
+          totalXpEarned: prev.profile.totalXpEarned + xpReward,
+          gold: prev.profile.gold + goldReward,
+          statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+          highscores: {
+            ...prev.profile.highscores,
+            dungeonsCleared: prev.profile.highscores.dungeonsCleared + 1,
+          },
+        },
+        titles: {
+          ...prev.titles,
+          unlocked: Array.from(nextUnlocked),
+        },
+        bossRaid: {
+          ...prev.bossRaid,
+          active: false,
+          claimed: true,
+        },
+        jobChangeState: nextJobChange,
+      };
+    });
+
+    if (outcomeAlert) pushAlert(outcomeAlert);
+  }, [pushAlert]);
+
+  // --- Titles, Job Change Quest & Custom Presets ---
+
+  const equipTitle = useCallback((titleId: TitleId) => {
+    setState((prev) => {
+      if (!prev.titles.unlocked.includes(titleId)) return prev;
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          title: TITLES_BY_ID[titleId]?.name ?? prev.profile.title,
+        },
+        titles: {
+          ...prev.titles,
+          equipped: titleId,
         },
       };
     });
@@ -861,7 +2048,8 @@ export function useSystemState() {
 
   const syncSlotTargets = (
     prev: SystemState,
-    difficulty: DifficultyMode
+    difficulty: DifficultyMode,
+    jobChangeActive: boolean
   ): DailyQuestState => {
     if (prev.dailyQuest.dailyClearClaimed) return prev.dailyQuest;
     const nextSlots = { ...prev.dailyQuest.slots };
@@ -871,11 +2059,154 @@ export function useSystemState() {
       nextSlots[slot] = {
         ...item,
         targetValue:
-          customTarget ?? getTargetForVariant(item.variantId, prev.profile.level, difficulty),
+          customTarget ??
+          getTargetForVariant(item.variantId, prev.profile.level, difficulty, {
+            jobChangeActive,
+            manaReduced: Boolean(item.manaReduced),
+          }),
       };
     });
     return { ...prev.dailyQuest, slots: nextSlots };
   };
+
+  const startJobChangeQuest = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      if (prev.profile.level < 20 || prev.jobChangeState.status === 'completed') {
+        return prev;
+      }
+
+      alertToShow = {
+        tone: 'info',
+        title: 'Job Change Quest Accepted',
+        message: '4-Day Trial initiated (+15% Daily Targets). Complete 4 consecutive days with zero misses.',
+      };
+
+      return {
+        ...prev,
+        jobChangeState: {
+          status: 'active',
+          daysCompleted: 0,
+          lastCompletedDateKey: null,
+        },
+        dailyQuest: syncSlotTargets(prev, prev.profile.difficulty, true),
+      };
+    });
+
+    if (alertToShow) pushAlert(alertToShow);
+  }, [pushAlert]);
+
+  const setCustomTheme = useCallback((customTheme: CustomThemeMode) => {
+    setState((prev) => {
+      if (
+        customTheme === 'shadow_monarch' &&
+        prev.jobChangeState.status !== 'completed'
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          customTheme,
+        },
+      };
+    });
+  }, []);
+
+  const saveWorkoutPreset = useCallback(
+    (name: string, variants?: Record<ExerciseSlot, ExerciseVariantId>) => {
+      const trimmed = name.trim().slice(0, 24);
+      if (!trimmed) return;
+      setState((prev) => {
+        if (prev.jobChangeState.status !== 'completed') return prev;
+        const chosenVariants: Record<ExerciseSlot, ExerciseVariantId> = variants ?? {
+          push: prev.dailyQuest.slots.push.variantId,
+          pull_posterior: prev.dailyQuest.slots.pull_posterior.variantId,
+          legs_core: prev.dailyQuest.slots.legs_core.variantId,
+          cardio_run: prev.dailyQuest.slots.cardio_run.variantId,
+        };
+        const preset: WorkoutPreset = {
+          id: `preset-${Date.now()}`,
+          name: trimmed,
+          variants: chosenVariants,
+        };
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            customPresets: [preset, ...prev.profile.customPresets].slice(0, 6),
+          },
+        };
+      });
+      pushAlert({
+        tone: 'success',
+        title: 'Workout Preset Saved',
+        message: `"${trimmed}" saved to your Shadow Monarch presets.`,
+      });
+    },
+    [pushAlert]
+  );
+
+  const applyWorkoutPreset = useCallback(
+    (presetId: string) => {
+      let appliedName = '';
+      setState((prev) => {
+        if (prev.dailyQuest.dailyClearClaimed) return prev;
+        const preset = prev.profile.customPresets.find((p) => p.id === presetId);
+        if (!preset) return prev;
+        appliedName = preset.name;
+
+        let nextLogs = prev.dailyQuest.variantLogs ?? {};
+        (Object.keys(prev.dailyQuest.slots) as ExerciseSlot[]).forEach((slot) => {
+          nextLogs = snapshotSlotToLogs(nextLogs, prev.dailyQuest.slots[slot]);
+        });
+
+        const nextSlots = { ...prev.dailyQuest.slots };
+        (Object.keys(nextSlots) as ExerciseSlot[]).forEach((slot) => {
+          nextSlots[slot] = buildSlotFromVariantLogs(
+            slot,
+            preset.variants[slot],
+            nextLogs,
+            prev.profile.level,
+            prev.profile.difficulty,
+            prev.jobChangeState.status === 'active',
+            Boolean(prev.dailyQuest.slots[slot].manaReduced)
+          );
+        });
+
+        return {
+          ...prev,
+          dailyQuest: {
+            ...prev.dailyQuest,
+            slots: nextSlots,
+            variantLogs: nextLogs,
+          },
+        };
+      });
+      if (appliedName) {
+        pushAlert({
+          tone: 'success',
+          title: 'Preset Applied',
+          message: `Switched today's quest exercises to "${appliedName}".`,
+        });
+      }
+    },
+    [pushAlert]
+  );
+
+  const deleteWorkoutPreset = useCallback((presetId: string) => {
+    setState((prev) => ({
+      ...prev,
+      profile: {
+        ...prev.profile,
+        customPresets: prev.profile.customPresets.filter((p) => p.id !== presetId),
+      },
+    }));
+  }, []);
+
+  // --- Existing Settings Actions ---
 
   const toggleKneePushups = useCallback(() => {
     setState((prev) => {
@@ -891,7 +2222,9 @@ export function useSystemState() {
           nextPushVariant,
           nextLogs,
           prev.profile.level,
-          prev.profile.difficulty
+          prev.profile.difficulty,
+          prev.jobChangeState.status === 'active',
+          Boolean(nextSlots.push.manaReduced)
         );
       }
 
@@ -916,7 +2249,9 @@ export function useSystemState() {
           nextVariant,
           nextLogs,
           prev.profile.level,
-          prev.profile.difficulty
+          prev.profile.difficulty,
+          prev.jobChangeState.status === 'active',
+          Boolean(nextSlots.cardio_run.manaReduced)
         );
       }
 
@@ -932,7 +2267,7 @@ export function useSystemState() {
     setState((prev) => ({
       ...prev,
       profile: { ...prev.profile, difficulty },
-      dailyQuest: syncSlotTargets(prev, difficulty),
+      dailyQuest: syncSlotTargets(prev, difficulty, prev.jobChangeState.status === 'active'),
     }));
   }, []);
 
@@ -986,6 +2321,9 @@ export function useSystemState() {
         },
       }));
 
+      const stealthActive =
+        state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > Date.now();
+
       if (isNativeNotificationPlatform()) {
         let perm = await syncPushPermissionState();
         if (patch.enabled === true && perm !== 'granted') {
@@ -993,7 +2331,7 @@ export function useSystemState() {
         }
         setPushPermission(perm);
 
-        if (perm === 'granted') {
+        if (perm === 'granted' && !stealthActive) {
           await syncNativeDailyReminders(nextReminders);
         } else if (patch.enabled === true && perm === 'denied') {
           pushAlert({
@@ -1004,7 +2342,7 @@ export function useSystemState() {
         }
       }
     },
-    [pushAlert, state.profile.reminders]
+    [pushAlert, state.activeEffects.stealthUntil, state.profile.reminders]
   );
 
   const previewReminder = useCallback(
@@ -1051,7 +2389,8 @@ export function useSystemState() {
           pushAlert({
             tone,
             title: `${title} Scheduled`,
-            message: 'Native push test scheduled for 3.5 seconds from now. You can minimize or lock the screen.',
+            message:
+              'Native push test scheduled for 3.5 seconds from now. You can minimize or lock the screen.',
           });
         } else {
           pushAlert({
@@ -1142,6 +2481,8 @@ export function useSystemState() {
     state,
     alerts,
     pushPermission,
+    lastBlessedReward,
+    clearBlessedReward,
     enablePushNotifications,
     dismissAlert,
     pushAlert,
@@ -1151,8 +2492,26 @@ export function useSystemState() {
     swapSlotVariant,
     shuffleDailyRotation,
     claimDailyClear,
+    checkInHabit,
+    scanForHiddenQuest,
+    logHiddenQuest,
+    dismissHiddenQuest,
     logPenaltyTask,
     allocateStat,
+    buyShopItem,
+    useManaPotion,
+    useElixirOfLife,
+    useStealthStone,
+    useDungeonKey,
+    openBlessedBox,
+    logBossRaidTask,
+    claimBossRaid,
+    equipTitle,
+    startJobChangeQuest,
+    setCustomTheme,
+    saveWorkoutPreset,
+    applyWorkoutPreset,
+    deleteWorkoutPreset,
     toggleKneePushups,
     setPreferPlankOverRun,
     setDifficulty,

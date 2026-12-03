@@ -16,24 +16,48 @@ export type ExerciseVariantId =
   | 'knee_pushups'
   | 'pike_pushups'
   | 'incline_pushups'
+  | 'diamond_pushups'
+  | 'decline_pushups'
   | 'superman_pulls'
   | 'glute_bridges'
   | 'prone_ytw'
   | 'towel_rows'
+  | 'archer_towel_rows'
   | 'squats'
   | 'reverse_lunges'
   | 'situps'
   | 'calf_raises'
+  | 'jump_squats'
+  | 'bulgarian_split_squats'
+  | 'v_ups'
+  | 'leg_raises'
   | 'running'
-  | 'plank';
+  | 'plank'
+  | 'hollow_body_hold';
 
 export type ExerciseUnit = 'reps' | 'steps' | 's';
 
-export type StatKey = 'strength' | 'endurance' | 'discipline';
+export type StatKey = 'strength' | 'agility' | 'vitality' | 'sense' | 'intelligence';
 
 export type ThemeMode = 'dark' | 'light';
+export type CustomThemeMode = 'system_blue' | 'shadow_monarch';
 
-export type TabId = 'quest' | 'status' | 'rankings' | 'system';
+export type TabId = 'quest' | 'status' | 'shop' | 'rankings' | 'system';
+
+export type TitleId =
+  | 'awakened'
+  | 'wolf_slayer'
+  | 'overcame_adversity'
+  | 'early_awakener'
+  | 'dungeon_conqueror'
+  | 'shadow_monarch';
+
+export type ShopItemId =
+  | 'mana_potion'
+  | 'stealth_stone'
+  | 'blessed_box'
+  | 'dungeon_key'
+  | 'elixir_of_life';
 
 export interface ExerciseCatalogItem {
   id: ExerciseVariantId;
@@ -43,8 +67,9 @@ export interface ExerciseCatalogItem {
   cue: string;
   unit: ExerciseUnit;
   baseTarget: number;
-  levelIncrement: number;
   maxTarget: number;
+  tier: 1 | 2;
+  tier1Counterpart?: ExerciseVariantId;
   increments: number[];
   stepUndo: number;
 }
@@ -55,6 +80,7 @@ export interface SlotProgress {
   completedValue: number;
   targetValue: number;
   xpAwarded: boolean;
+  manaReduced?: boolean;
 }
 
 export interface PenaltyTaskProgress {
@@ -70,12 +96,46 @@ export interface VariantLogEntry {
   customTargetValue?: number;
 }
 
+export interface DailyHabitsState {
+  dateKey: string;
+  hydrationMet: boolean;
+  sleepMet: boolean;
+}
+
+export interface HiddenQuestState {
+  id: string;
+  dateKey: string;
+  title: string;
+  exerciseName: string;
+  unit: 'reps' | 'steps' | 's';
+  completedValue: number;
+  targetValue: number;
+  xpReward: number;
+  goldReward: number;
+  expiresAt: number;
+  status: 'active' | 'completed' | 'expired';
+  increments: number[];
+}
+
+export interface BossRaidState {
+  active: boolean;
+  startedAt: number | null;
+  expiresAt: number | null;
+  pushupsDone: number;
+  squatsDone: number;
+  coreDone: number;
+  targetTotal: number;
+  claimed: boolean;
+}
+
 export interface DailyQuestState {
   dateKey: string;
   slots: Record<ExerciseSlot, SlotProgress>;
   variantLogs?: Partial<Record<ExerciseVariantId, VariantLogEntry>>;
   dailyClearClaimed: boolean;
   claimedXpAmount: number;
+  claimedGoldAmount?: number;
+  senseRollAttempted?: boolean;
 }
 
 export interface PenaltyQuestState {
@@ -93,8 +153,46 @@ export interface ReminderSchedule {
 
 export interface HunterStats {
   strength: number;
-  endurance: number;
-  discipline: number;
+  agility: number;
+  vitality: number;
+  sense: number;
+  intelligence: number;
+}
+
+export interface FatigueShieldsState {
+  current: number;
+  streakCycleDays: number;
+}
+
+export interface InventoryState {
+  mana_potion: number;
+  stealth_stone: number;
+  blessed_box: number;
+  dungeon_key: number;
+  elixir_of_life: number;
+}
+
+export interface ActiveEffectsState {
+  xpBoostUntil: number | null;
+  stealthUntil: number | null;
+  restPassDateKey: string | null;
+}
+
+export interface TitlesState {
+  unlocked: TitleId[];
+  equipped: TitleId;
+}
+
+export interface JobChangeState {
+  status: 'locked' | 'available' | 'active' | 'failed' | 'completed';
+  daysCompleted: number;
+  lastCompletedDateKey: string | null;
+}
+
+export interface WorkoutPreset {
+  id: string;
+  name: string;
+  variants: Record<ExerciseSlot, ExerciseVariantId>;
 }
 
 export interface Highscores {
@@ -104,34 +202,59 @@ export interface Highscores {
   totalLifetimeSteps: number;
   totalLifetimeCardioSeconds: number;
   questsCleared: number;
+  earlyClearsCount: number;
+  penaltiesCleared: number;
+  dungeonsCleared: number;
 }
 
 export interface HunterProfile {
   id: string;
   name: string;
+  hunterClass: string;
   title: string;
   level: number;
   currentXp: number;
   totalXpEarned: number;
+  gold: number;
   statPointsAvailable: number;
   stats: HunterStats;
+  senseProgress: number;
+  intelProgress: number;
   currentStreak: number;
   systemStones: number;
+  fatigueShields: FatigueShieldsState;
   difficulty: DifficultyMode;
   useKneePushups: boolean;
   preferPlankOverRun: boolean;
   theme: ThemeMode;
+  customTheme: CustomThemeMode;
   topInsetPx: number;
   highscores: Highscores;
   reminders: ReminderSchedule[];
   friendIds: string[];
   lastClearedDateKey: string | null;
+  customPresets: WorkoutPreset[];
+}
+
+export interface BlessedBoxReward {
+  id: string;
+  label: string;
+  description: string;
+  rewardType: 'stat_points' | 'gold' | 'mana_potion' | 'xp_boost';
+  amountLabel: string;
 }
 
 export interface SystemState {
   profile: HunterProfile;
   dailyQuest: DailyQuestState;
+  dailyHabits: DailyHabitsState;
+  hiddenQuest: HiddenQuestState | null;
+  bossRaid: BossRaidState;
   penaltyQuest: PenaltyQuestState;
+  inventory: InventoryState;
+  activeEffects: ActiveEffectsState;
+  titles: TitlesState;
+  jobChangeState: JobChangeState;
   simulatedEveningWarning: boolean;
   lastSavedAt?: number;
 }

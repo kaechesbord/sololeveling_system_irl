@@ -24,7 +24,7 @@ export function ProgressRing({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - ratio);
 
-  const strokeColor = tone === 'danger' ? '#EF4444' : '#38BDF8';
+  const strokeColor = tone === 'danger' ? '#EF4444' : 'var(--sys-accent)';
 
   return (
     <div
@@ -47,7 +47,7 @@ export function ProgressRing({
           stroke="currentColor"
           strokeWidth={1}
           strokeDasharray="3 4"
-          className="text-[#2563EB]/30 dark:text-[#38BDF8]/35"
+          className="text-[rgba(var(--sys-accent-rgb),0.35)]"
         />
         <circle
           cx={size / 2}
@@ -56,7 +56,7 @@ export function ProgressRing({
           fill="none"
           stroke="currentColor"
           strokeWidth={strokeWidth}
-          className="text-slate-200/90 dark:text-[#0B172F]"
+          className="text-slate-200/90 dark:text-[var(--sys-surface-elevated-dark)]"
         />
         <circle
           cx={size / 2}

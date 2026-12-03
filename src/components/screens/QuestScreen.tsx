@@ -3,18 +3,28 @@ import {
   Activity,
   AlertTriangle,
   ArrowUpDown,
+  Brain,
   CheckCircle2,
   Clock,
+  Crown,
+  Droplets,
   Dumbbell,
+  Eye,
+  HeartPulse,
+  Moon,
   ShieldAlert,
   Shuffle,
+  Skull,
   Timer,
+  X,
 } from 'lucide-react';
 import { ExerciseSlot, ExerciseVariantId, SystemState } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import {
   getCountdownToMidnight,
   getDailyClearBonusXp,
+  getDailyClearGold,
+  getHiddenQuestChance,
   getHunterRank,
   getStreakMultiplier,
   getTargetForVariant,
@@ -27,6 +37,7 @@ import { StatBar } from '@/src/components/ui/StatBar';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
 import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
+import { RestTimerCard } from '@/src/components/ui/RestTimerCard';
 
 interface QuestScreenProps {
   state: SystemState;
@@ -36,6 +47,13 @@ interface QuestScreenProps {
   onSwapSlotVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
   onShuffleRotation: () => void;
   onClaimDailyClear: () => void;
+  onCheckInHabit: (habit: 'hydration' | 'sleep') => void;
+  onScanHiddenQuest: () => void;
+  onLogHiddenQuest: (delta: number) => void;
+  onDismissHiddenQuest: () => void;
+  onStartJobChange: () => void;
+  onLogBossRaidTask: (exercise: 'pushups' | 'squats' | 'core', delta: number) => void;
+  onClaimBossRaid: () => void;
   onLogPenaltyTask: (task: 'mobility' | 'walk', delta: number) => void;
 }
 
@@ -54,11 +72,48 @@ function MidnightCountdownClock({ isEveningWarning }: { isEveningWarning: boolea
       className={`text-[18px] font-mono-tabular font-semibold mt-0.5 ${
         isEveningWarning
           ? 'text-[#EF4444] dark:system-text-danger-glow'
-          : 'text-slate-900 dark:text-[#E0F2FE] dark:system-text-glow'
+          : 'text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow'
       }`}
     >
       {countdown.hours}:{countdown.minutes}:{countdown.seconds}
     </div>
+  );
+}
+
+function TargetExpiryCountdown({
+  expiresAt,
+  urgent,
+}: {
+  expiresAt: number;
+  urgent?: boolean;
+}) {
+  const format = () => {
+    const diff = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
+    const hrs = Math.floor(diff / 3600);
+    const mins = Math.floor((diff % 3600) / 60);
+    const secs = diff % 60;
+    if (hrs > 0) {
+      return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
+    return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+  };
+
+  const [label, setLabel] = useState(format);
+
+  useEffect(() => {
+    const id = window.setInterval(() => setLabel(format()), 1000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expiresAt]);
+
+  return (
+    <span
+      className={`font-mono-tabular font-bold text-[13px] ${
+        urgent ? 'text-[#EF4444]' : 'text-[var(--sys-accent-text)]'
+      }`}
+    >
+      {label}
+    </span>
   );
 }
 
@@ -70,11 +125,30 @@ export function QuestScreen({
   onSwapSlotVariant,
   onShuffleRotation,
   onClaimDailyClear,
+  onCheckInHabit,
+  onScanHiddenQuest,
+  onLogHiddenQuest,
+  onDismissHiddenQuest,
+  onStartJobChange,
+  onLogBossRaidTask,
+  onClaimBossRaid,
   onLogPenaltyTask,
 }: QuestScreenProps) {
   const [claiming, setClaiming] = useState(false);
 
-  const { profile, dailyQuest, penaltyQuest, simulatedEveningWarning } = state;
+  const {
+    profile,
+    dailyQuest,
+    dailyHabits,
+    hiddenQuest,
+    bossRaid,
+    penaltyQuest,
+    activeEffects,
+    titles,
+    jobChangeState,
+    simulatedEveningWarning,
+  } = state;
+
   const countdown = getCountdownToMidnight();
 
   const slotList = [
@@ -84,9 +158,7 @@ export function QuestScreen({
     dailyQuest.slots.cardio_run,
   ];
 
-  const completedCount = slotList.filter(
-    (s) => s.completedValue >= s.targetValue
-  ).length;
+  const completedCount = slotList.filter((s) => s.completedValue >= s.targetValue).length;
   const allCompleted = completedCount === 4;
 
   const overallCompletionRatio =
@@ -95,19 +167,40 @@ export function QuestScreen({
       0
     ) / 4;
 
+  const restPassActiveToday = activeEffects.restPassDateKey === dailyQuest.dateKey;
+  const stealthActive =
+    activeEffects.stealthUntil !== null && activeEffects.stealthUntil > Date.now();
+  const xpBoostActive =
+    activeEffects.xpBoostUntil !== null && activeEffects.xpBoostUntil > Date.now();
+
   const isEveningWarning =
     !dailyQuest.dailyClearClaimed &&
+    !restPassActiveToday &&
+    !stealthActive &&
     (countdown.isEveningWindow || simulatedEveningWarning);
 
   const xpNeeded = getXpNeededForNextLevel(profile.level);
   const rank = getHunterRank(profile.level);
-  const multiplier = getStreakMultiplier(profile.currentStreak, profile.stats.discipline);
+  const multiplier = getStreakMultiplier(profile.currentStreak);
+
   const potentialClearXp = getDailyClearBonusXp(
-    profile.level,
     profile.currentStreak,
     profile.stats,
     profile.difficulty,
-    penaltyQuest.active
+    penaltyQuest.active,
+    titles.equipped,
+    xpBoostActive
+  );
+  const potentialClearGold = getDailyClearGold(
+    profile.currentStreak,
+    profile.stats,
+    penaltyQuest.active,
+    titles.equipped,
+    dailyQuest.slots.cardio_run.variantId === 'running'
+  );
+
+  const senseChancePct = Math.round(
+    getHiddenQuestChance(profile.stats.sense, titles.equipped) * 100
   );
 
   const handleClaim = () => {
@@ -133,6 +226,9 @@ export function QuestScreen({
     }
   };
 
+  const bossTotalDone = bossRaid.pushupsDone + bossRaid.squatsDone + bossRaid.coreDone;
+  const jobChangeActive = jobChangeState.status === 'active';
+
   return (
     <div className="space-y-4">
       {/* Holographic QUEST INFO Hero Window */}
@@ -145,7 +241,7 @@ export function QuestScreen({
               <button
                 type="button"
                 onClick={onShuffleRotation}
-                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[#2563EB]/40 dark:border-[#38BDF8]/40 bg-white dark:bg-[#0B172F] text-[12px] font-semibold text-slate-800 dark:text-[#BAE6FD] hover:border-[#38BDF8] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                className="min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[rgba(var(--sys-accent-rgb),0.4)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[12px] font-semibold text-slate-800 dark:text-[var(--sys-accent-text)] hover:border-[var(--sys-accent)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
               >
                 <Shuffle size={14} strokeWidth={1.75} />
                 <span className="whitespace-nowrap">Rotate Split</span>
@@ -163,20 +259,25 @@ export function QuestScreen({
               strokeWidth={7}
               tone={isEveningWarning ? 'danger' : 'accent'}
             >
-              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#E0F2FE] leading-none">
+              <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] leading-none">
                 {completedCount}/4
               </span>
-              <span className="text-[10px] font-medium text-slate-500 dark:text-[#93C5FD] mt-1">
+              <span className="text-[10px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] mt-1">
                 GOAL
               </span>
             </ProgressRing>
 
             <div className="min-w-0">
-              <div className="flex items-center gap-2 text-[12px] font-medium">
+              <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium">
                 {dailyQuest.dailyClearClaimed ? (
-                  <span className="inline-flex items-center gap-1.5 text-[#2563EB] dark:text-[#7DD3FC]">
+                  <span className="inline-flex items-center gap-1.5 text-[var(--sys-accent-text)]">
                     <CheckCircle2 size={15} strokeWidth={1.75} />
                     <span>Daily Quest: Cleared</span>
+                  </span>
+                ) : restPassActiveToday ? (
+                  <span className="inline-flex items-center gap-1.5 text-[var(--sys-accent-text)]">
+                    <HeartPulse size={15} strokeWidth={1.75} />
+                    <span>Rest Pass Active</span>
                   </span>
                 ) : isEveningWarning ? (
                   <span className="inline-flex items-center gap-1.5 text-[#EF4444]">
@@ -184,7 +285,7 @@ export function QuestScreen({
                     <span>Warning: Incomplete Quest</span>
                   </span>
                 ) : (
-                  <span className="text-[#2563EB] dark:text-[#7DD3FC]">
+                  <span className="text-[var(--sys-accent-text)]">
                     [Daily Quest: Strength Training has arrived.]
                   </span>
                 )}
@@ -205,9 +306,9 @@ export function QuestScreen({
             </div>
           </div>
 
-          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-200/80 dark:border-[#38BDF8]/15 shrink-0">
+          <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)] shrink-0">
             <div className="text-left sm:text-right">
-              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-[#93C5FD]">
+              <div className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
                 <Clock size={14} strokeWidth={1.75} />
                 <span>Midnight Reset</span>
               </div>
@@ -216,7 +317,7 @@ export function QuestScreen({
           </div>
         </div>
 
-        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-[#38BDF8]/15">
+        <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)]">
           <StatBar
             value={profile.currentXp}
             max={xpNeeded}
@@ -225,27 +326,220 @@ export function QuestScreen({
             labelRight={`${profile.currentXp.toLocaleString()} / ${xpNeeded.toLocaleString()} XP`}
             ariaLabel="Hunter level XP progress"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500 dark:text-[#93C5FD] mt-2 tabular-nums">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)] mt-2 tabular-nums">
             <span>
-              Streak: {profile.currentStreak}d ({multiplier.toFixed(2)}x XP)
+              Streak: {profile.currentStreak}d ({multiplier.toFixed(2)}x XP) · Shields:{' '}
+              {profile.fatigueShields.current}
             </span>
-            <span>Clear Bonus: +{potentialClearXp} XP</span>
+            <span>
+              Clear Reward: +{potentialClearXp} XP · +{potentialClearGold} Gold
+            </span>
           </div>
 
-          {!dailyQuest.dailyClearClaimed && (
-            <p className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-[#38BDF8]/15 text-[11px] text-slate-500 dark:text-slate-300/80 text-center">
-              WARNING: Failure to complete the daily quest may result in a{' '}
-              <span className="font-semibold text-[#DC2626] dark:text-[#F87171]">penalty</span>.
-            </p>
+          {(xpBoostActive || stealthActive || restPassActiveToday) && (
+            <div className="mt-2 text-[11px] font-semibold text-[var(--sys-accent-text)] flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span>Active Buffs:</span>
+              {xpBoostActive && <span>2x XP Boost</span>}
+              {stealthActive && <span>Stealth Mode (24h Pause)</span>}
+              {restPassActiveToday && <span>Elixir Rest Pass</span>}
+            </div>
+          )}
+
+          {!dailyQuest.dailyClearClaimed && !restPassActiveToday && (
+            <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-[rgba(var(--sys-accent-rgb),0.15)] flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-slate-500 dark:text-slate-300/80">
+                WARNING: Failure to complete may consume a Fatigue Shield or trigger{' '}
+                <span className="font-semibold text-[#DC2626] dark:text-[#F87171]">penalty</span>.
+              </p>
+
+              {!dailyQuest.senseRollAttempted && !hiddenQuest && (
+                <button
+                  type="button"
+                  onClick={onScanHiddenQuest}
+                  className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
+                >
+                  <Eye size={13} strokeWidth={1.75} />
+                  <span>Sense Scan ({senseChancePct}%)</span>
+                </button>
+              )}
+            </div>
           )}
         </div>
       </SystemCard>
+
+      {/* Job Change Quest Milestone Banner (Unlocks at Level 20) */}
+      {(jobChangeState.status === 'available' ||
+        jobChangeState.status === 'active' ||
+        jobChangeState.status === 'failed') && (
+        <SystemCard tone="accent">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-[4px] border border-[rgba(var(--sys-accent-rgb),0.45)] bg-[rgba(var(--sys-accent-rgb),0.12)] text-[var(--sys-accent-text)] flex items-center justify-center shrink-0">
+                <Crown size={19} strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-[var(--sys-accent-text)]">
+                  Milestone Quest · Level 20+
+                </div>
+                <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">
+                  {jobChangeState.status === 'active'
+                    ? `Job Change Trial: Day ${jobChangeState.daysCompleted} / 4`
+                    : jobChangeState.status === 'failed'
+                      ? 'Job Change Trial Interrupted — Retry'
+                      : 'Job Change Quest Available'}
+                </h2>
+                <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mt-0.5 leading-relaxed">
+                  {jobChangeState.status === 'active'
+                    ? 'Complete 4 consecutive days at +15% target escalation with zero misses to become Shadow Monarch (+5 Stat Points & Violet Theme).'
+                    : 'Accept a 4-day consecutive escalation (+15% daily targets) to evolve into Shadow Monarch and unlock custom presets.'}
+                </p>
+              </div>
+            </div>
+
+            {jobChangeState.status !== 'active' && (
+              <ActionButton size="sm" variant="primary" onClick={onStartJobChange}>
+                {jobChangeState.status === 'failed' ? 'Retry Trial' : 'Accept Quest'}
+              </ActionButton>
+            )}
+          </div>
+        </SystemCard>
+      )}
+
+      {/* Hidden / Sudden Quest Banner (Triggered by Sense) */}
+      {hiddenQuest && (
+        <SystemCard tone="accent">
+          <div className="flex items-start justify-between gap-3 mb-2.5">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--sys-accent-text)]">
+                <Eye size={14} strokeWidth={1.75} />
+                <span>SENSE TRIGGERED · +{hiddenQuest.xpReward} XP · +{hiddenQuest.goldReward} GOLD</span>
+              </div>
+              <h2 className="text-[16px] font-bold text-slate-900 dark:text-white mt-0.5">
+                {hiddenQuest.title}
+              </h2>
+              <p className="text-[12px] text-slate-500 dark:text-slate-400">
+                {hiddenQuest.exerciseName}:{' '}
+                <span className="tabular-nums font-semibold text-slate-900 dark:text-white">
+                  {hiddenQuest.completedValue} / {hiddenQuest.targetValue} {hiddenQuest.unit}
+                </span>
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              {hiddenQuest.status === 'active' ? (
+                <TargetExpiryCountdown expiresAt={hiddenQuest.expiresAt} urgent />
+              ) : (
+                <button
+                  type="button"
+                  onClick={onDismissHiddenQuest}
+                  aria-label="Dismiss hidden quest"
+                  className="p-1.5 rounded-[4px] text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                >
+                  <X size={16} strokeWidth={1.75} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          <StatBar
+            value={hiddenQuest.completedValue}
+            max={hiddenQuest.targetValue}
+            height="sm"
+          />
+
+          {hiddenQuest.status === 'active' ? (
+            <div className="flex items-center gap-2 mt-3">
+              {hiddenQuest.increments.map((amt) => (
+                <ActionButton
+                  key={amt}
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onLogHiddenQuest(amt)}
+                  className="flex-1 tabular-nums"
+                >
+                  +{amt}
+                  {hiddenQuest.unit === 's' ? 's' : ''}
+                </ActionButton>
+              ))}
+            </div>
+          ) : (
+            <div className="mt-2.5 text-[12px] font-semibold text-[var(--sys-accent-text)]">
+              {hiddenQuest.status === 'completed'
+                ? 'Sudden Quest Completed — Rewards Granted'
+                : 'Sudden Quest Expired'}
+            </div>
+          )}
+        </SystemCard>
+      )}
+
+      {/* Instant Dungeon Boss Raid Card */}
+      {bossRaid.active && (
+        <SystemCard tone="accent">
+          <div className="flex items-start justify-between gap-3 mb-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-10 h-10 rounded-[4px] border border-[rgba(var(--sys-accent-rgb),0.45)] bg-[rgba(var(--sys-accent-rgb),0.12)] text-[var(--sys-accent-text)] flex items-center justify-center shrink-0">
+                <Skull size={19} strokeWidth={1.75} />
+              </div>
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-[var(--sys-accent-text)]">
+                  Instant Dungeon · 3x XP &amp; 150 Gold
+                </div>
+                <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
+                  Boss Raid Endurance Trial
+                </h2>
+                <p className="text-[12px] text-slate-500 dark:text-slate-400 tabular-nums">
+                  {bossTotalDone} / {bossRaid.targetTotal} combined reps
+                </p>
+              </div>
+            </div>
+
+            {bossRaid.expiresAt && <TargetExpiryCountdown expiresAt={bossRaid.expiresAt} />}
+          </div>
+
+          <StatBar value={bossTotalDone} max={bossRaid.targetTotal} height="sm" />
+
+          <div className="grid grid-cols-3 gap-2 mt-3">
+            <ActionButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onLogBossRaidTask('pushups', 10)}
+              className="tabular-nums px-2"
+            >
+              +10 Push
+            </ActionButton>
+            <ActionButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onLogBossRaidTask('squats', 15)}
+              className="tabular-nums px-2"
+            >
+              +15 Squat
+            </ActionButton>
+            <ActionButton
+              size="sm"
+              variant="secondary"
+              onClick={() => onLogBossRaidTask('core', 10)}
+              className="tabular-nums px-2"
+            >
+              +10 Sit-up
+            </ActionButton>
+          </div>
+
+          {bossTotalDone >= bossRaid.targetTotal && (
+            <div className="mt-3">
+              <ActionButton variant="primary" fullWidth onClick={onClaimBossRaid}>
+                Claim Boss Raid Rewards (+300 XP &amp; +150 Gold)
+              </ActionButton>
+            </div>
+          )}
+        </SystemCard>
+      )}
 
       {/* Penalty Zone Recovery Card */}
       {penaltyQuest.active && (
         <SystemCard tone="danger">
           <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-xl bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] flex items-center justify-center shrink-0">
               <ShieldAlert size={18} strokeWidth={1.75} />
             </div>
             <div>
@@ -253,7 +547,7 @@ export function QuestScreen({
                 Penalty Recovery Quest
               </h2>
               <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Previous cycle missed without a System Stone. Complete light recovery tasks to restore 100% XP rate.
+                Previous cycle missed without a Fatigue Shield. Complete recovery to restore full XP &amp; Gold rates.
               </p>
             </div>
           </div>
@@ -296,7 +590,8 @@ export function QuestScreen({
                   Recovery Walk
                 </span>
                 <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                  {penaltyQuest.tasks.walkSteps.toLocaleString()} / {penaltyQuest.tasks.walkTargetSteps.toLocaleString()} steps
+                  {penaltyQuest.tasks.walkSteps.toLocaleString()} /{' '}
+                  {penaltyQuest.tasks.walkTargetSteps.toLocaleString()} steps
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -333,7 +628,7 @@ export function QuestScreen({
                 All 4 Daily Objectives Complete
               </div>
               <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                Claim +{potentialClearXp} XP clear bonus ({multiplier.toFixed(2)}x streak).
+                Claim +{potentialClearXp} XP &amp; +{potentialClearGold} Gold ({multiplier.toFixed(2)}x streak).
               </p>
             </div>
             <ActionButton
@@ -351,7 +646,7 @@ export function QuestScreen({
       {dailyQuest.dailyClearClaimed && (
         <SystemCard tone="accent">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#3B82F6] text-white flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded-[4px] bg-[var(--sys-accent-strong)] text-white flex items-center justify-center shrink-0">
               <CheckCircle2 size={18} strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
@@ -359,12 +654,69 @@ export function QuestScreen({
                 Daily Quest Cleared
               </div>
               <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                +{dailyQuest.claimedXpAmount} XP awarded. Next muscle-group rotation issues at 00:00.
+                +{dailyQuest.claimedXpAmount} XP &amp; +{dailyQuest.claimedGoldAmount ?? 0} Gold awarded. Next rotation issues at 00:00.
               </p>
             </div>
           </div>
         </SystemCard>
       )}
+
+      {/* Daily Discipline Check-in (Intelligence) & Agility Rest Timer */}
+      <SystemCard padding="md">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
+          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[var(--sys-surface-dark)] border border-slate-300/85 dark:border-[rgba(var(--sys-accent-rgb),0.24)] flex flex-col justify-between gap-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Brain size={16} strokeWidth={1.75} className="text-[var(--sys-accent)] shrink-0" />
+                <div>
+                  <div className="text-[13px] font-bold text-slate-900 dark:text-[#F0F7FF]">
+                    Discipline &amp; Recovery Check-in
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
+                    +10 XP · +5 Gold · Intelligence progress each
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={dailyHabits.hydrationMet}
+                onClick={() => onCheckInHabit('hydration')}
+                className={`min-h-[42px] px-2.5 py-2 rounded-[4px] border flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors ${
+                  dailyHabits.hydrationMet
+                    ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                    : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
+                }`}
+              >
+                <Droplets size={15} strokeWidth={1.75} />
+                <span className="truncate">
+                  {dailyHabits.hydrationMet ? '2L+ Water ✓' : '2L+ Water'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                disabled={dailyHabits.sleepMet}
+                onClick={() => onCheckInHabit('sleep')}
+                className={`min-h-[42px] px-2.5 py-2 rounded-[4px] border flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors ${
+                  dailyHabits.sleepMet
+                    ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                    : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
+                }`}
+              >
+                <Moon size={15} strokeWidth={1.75} />
+                <span className="truncate">
+                  {dailyHabits.sleepMet ? '7h+ Sleep ✓' : '7h+ Sleep'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <RestTimerCard agility={profile.stats.agility} />
+        </div>
+      </SystemCard>
 
       {/* 4 Balanced Exercise Cards (Responsive 1-col mobile, 2-col desktop) */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
@@ -374,8 +726,12 @@ export function QuestScreen({
           defaultTargetValue={getTargetForVariant(
             dailyQuest.slots.push.variantId,
             profile.level,
-            profile.difficulty
+            profile.difficulty,
+            { jobChangeActive, manaReduced: dailyQuest.slots.push.manaReduced }
           )}
+          level={profile.level}
+          difficulty={profile.difficulty}
+          strength={profile.stats.strength}
           icon={renderSlotIcon('push')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
@@ -390,8 +746,12 @@ export function QuestScreen({
           defaultTargetValue={getTargetForVariant(
             dailyQuest.slots.pull_posterior.variantId,
             profile.level,
-            profile.difficulty
+            profile.difficulty,
+            { jobChangeActive, manaReduced: dailyQuest.slots.pull_posterior.manaReduced }
           )}
+          level={profile.level}
+          difficulty={profile.difficulty}
+          strength={profile.stats.strength}
           icon={renderSlotIcon('pull_posterior')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
@@ -406,8 +766,12 @@ export function QuestScreen({
           defaultTargetValue={getTargetForVariant(
             dailyQuest.slots.legs_core.variantId,
             profile.level,
-            profile.difficulty
+            profile.difficulty,
+            { jobChangeActive, manaReduced: dailyQuest.slots.legs_core.manaReduced }
           )}
+          level={profile.level}
+          difficulty={profile.difficulty}
+          strength={profile.stats.strength}
           icon={renderSlotIcon('legs_core')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
@@ -423,7 +787,8 @@ export function QuestScreen({
             defaultTargetValue={getTargetForVariant(
               'running',
               profile.level,
-              profile.difficulty
+              profile.difficulty,
+              { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
             )}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
@@ -438,8 +803,12 @@ export function QuestScreen({
             defaultTargetValue={getTargetForVariant(
               dailyQuest.slots.cardio_run.variantId,
               profile.level,
-              profile.difficulty
+              profile.difficulty,
+              { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
             )}
+            level={profile.level}
+            difficulty={profile.difficulty}
+            strength={profile.stats.strength}
             icon={renderSlotIcon('cardio_run')}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}

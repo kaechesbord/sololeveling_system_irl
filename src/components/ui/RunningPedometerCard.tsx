@@ -130,8 +130,8 @@ export function RunningPedometerCard({
           <div
             className={`mt-0.5 w-10 h-10 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
               isComplete
-                ? 'bg-[#2563EB] dark:bg-[#0EA5E9] border-[#38BDF8] text-[#FFFFFF]'
-                : 'bg-slate-50 dark:bg-[#0B172F] border-slate-300/90 dark:border-[#38BDF8]/30 text-[#2563EB] dark:text-[#7DD3FC]'
+                ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] text-[#FFFFFF]'
+                : 'bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] text-[var(--sys-accent-text)]'
             }`}
           >
             {isComplete ? (
@@ -142,12 +142,17 @@ export function RunningPedometerCard({
           </div>
 
           <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-[#93C5FD] truncate">
+            <div className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] truncate">
               Running &amp; Cardio · {catalogItem.muscleGroup}
             </div>
             <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] truncate mt-0.5">
               {catalogItem.name}
             </h3>
+            {slotProgress.manaReduced && (
+              <div className="text-[11px] font-semibold text-[var(--sys-accent-text)] mt-0.5">
+                Mana Potion (-25% Target)
+              </div>
+            )}
           </div>
         </div>
 
@@ -157,7 +162,7 @@ export function RunningPedometerCard({
               <button
                 type="button"
                 onClick={() => setAdjustOpen((a) => !a)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[#2563EB] dark:hover:text-[#7DD3FC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--sys-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
               >
                 <SlidersHorizontal size={13} strokeWidth={1.75} />
                 <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
@@ -166,7 +171,7 @@ export function RunningPedometerCard({
               <button
                 type="button"
                 onClick={() => onSwapVariant(slotProgress.slot, 'plank')}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#38BDF8] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8] rounded"
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
               >
                 <ArrowLeftRight size={14} strokeWidth={1.75} />
                 <span>Plank Alt</span>
@@ -178,8 +183,8 @@ export function RunningPedometerCard({
             aria-hidden="true"
             className={`w-6 h-6 rounded-[3px] border flex items-center justify-center shrink-0 transition-colors ${
               isComplete
-                ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
-                : 'border-slate-300 dark:border-[#38BDF8]/30 text-transparent'
+                ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                : 'border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] text-transparent'
             }`}
           >
             <Check size={14} strokeWidth={2.25} />
@@ -188,18 +193,18 @@ export function RunningPedometerCard({
       </div>
 
       {adjustOpen && !locked && (
-        <div className="mb-3.5 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[#38BDF8]/25 space-y-3">
+        <div className="mb-3.5 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-3">
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-[#BAE6FD]">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
                 Daily Step Goal
-                {isCustomTarget && <span className="ml-1.5 text-[#2563EB] dark:text-[#38BDF8]">· Custom</span>}
+                {isCustomTarget && <span className="ml-1.5 text-[var(--sys-accent)]">· Custom</span>}
               </span>
               {isCustomTarget && (
                 <button
                   type="button"
                   onClick={() => onUpdateTarget(slotProgress.slot, null)}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-[#38BDF8] hover:underline"
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline"
                 >
                   <RotateCcw size={12} strokeWidth={1.75} />
                   <span>Reset ({defaultTargetValue.toLocaleString()})</span>
@@ -245,7 +250,7 @@ export function RunningPedometerCard({
                   value={targetInput}
                   onChange={(e) => setTargetInput(e.target.value)}
                   aria-label="Set daily step target"
-                  className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-white dark:bg-[#0B172F] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                  className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
                   Set
@@ -254,9 +259,9 @@ export function RunningPedometerCard({
             </div>
           </div>
 
-          <div className="pt-2.5 border-t border-slate-200/80 dark:border-[#38BDF8]/15">
+          <div className="pt-2.5 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)]">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-[#BAE6FD]">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
                 Lower or Edit Logged Steps
               </span>
               {slotProgress.completedValue > 0 && (
@@ -298,7 +303,7 @@ export function RunningPedometerCard({
                   value={loggedInput}
                   onChange={(e) => setLoggedInput(e.target.value)}
                   aria-label="Set logged step count"
-                  className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[#38BDF8]/30 bg-white dark:bg-[#0B172F] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+                  className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
                   Save
@@ -310,7 +315,7 @@ export function RunningPedometerCard({
       )}
 
       {/* Responsive Pedometer Telemetry Box */}
-      <div className="p-3.5 sm:p-4 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[#38BDF8]/25 mb-3.5">
+      <div className="p-3.5 sm:p-4 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] mb-3.5">
         <div className="flex items-center gap-3.5 sm:gap-4">
           <ProgressRing
             value={slotProgress.completedValue}
@@ -345,7 +350,7 @@ export function RunningPedometerCard({
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#131B2E] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#3B82F6] transition-[width] duration-100"
+                    className="h-full rounded-full bg-[var(--sys-accent)] transition-[width] duration-100"
                     style={{ width: `${motionBarPct}%` }}
                   />
                 </div>
@@ -377,15 +382,15 @@ export function RunningPedometerCard({
         </div>
 
         {/* Pedometer Mode & Sensitivity Controls */}
-        <div className="mt-3.5 pt-3.5 border-t border-slate-200/80 dark:border-[#38BDF8]/15 space-y-2.5">
+        <div className="mt-3.5 pt-3.5 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)] space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-white dark:bg-[#0B172F] border border-slate-300 dark:border-[#38BDF8]/25">
+            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.25)]">
               <button
                 type="button"
                 onClick={() => pedometer.setMode('sensor')}
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-[3px] transition-colors ${
                   pedometer.mode === 'sensor'
-                    ? 'bg-[#2563EB] dark:bg-[#0EA5E9] text-white'
+                    ? 'bg-[var(--sys-accent-strong)] text-white'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -396,7 +401,7 @@ export function RunningPedometerCard({
                 onClick={() => pedometer.setMode('cadence')}
                 className={`px-2.5 py-1 text-[11px] font-semibold rounded-[3px] transition-colors ${
                   pedometer.mode === 'cadence'
-                    ? 'bg-[#2563EB] dark:bg-[#0EA5E9] text-white'
+                    ? 'bg-[var(--sys-accent-strong)] text-white'
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
@@ -404,7 +409,7 @@ export function RunningPedometerCard({
               </button>
             </div>
 
-            <span className="text-[11px] text-slate-500 dark:text-[#93C5FD]">
+            <span className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
               {statusText}
             </span>
           </div>
@@ -418,8 +423,8 @@ export function RunningPedometerCard({
                   onClick={() => pedometer.setSensitivity(opt.value)}
                   className={`min-h-[34px] py-1 px-2 rounded-[4px] border text-[11px] font-semibold transition-colors ${
                     pedometer.sensitivity === opt.value
-                      ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
-                      : 'border-slate-300/80 dark:border-[#38BDF8]/20 bg-white dark:bg-[#0B172F] text-slate-600 dark:text-slate-300'
+                      ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                      : 'border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {opt.label} Mode
@@ -435,8 +440,8 @@ export function RunningPedometerCard({
                   onClick={() => pedometer.setPacePreset(opt.spm)}
                   className={`min-h-[34px] py-1 px-2 rounded-[4px] border text-[11px] font-semibold tabular-nums transition-colors ${
                     pedometer.pacePreset === opt.spm
-                      ? 'border-[#38BDF8] bg-[#38BDF8]/15 text-[#2563EB] dark:text-[#7DD3FC]'
-                      : 'border-slate-300/80 dark:border-[#38BDF8]/20 bg-white dark:bg-[#0B172F] text-slate-600 dark:text-slate-300'
+                      ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                      : 'border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-slate-300'
                   }`}
                 >
                   {opt.label}
@@ -483,7 +488,7 @@ export function RunningPedometerCard({
               type="button"
               onClick={pedometer.resetSession}
               aria-label="Reset pedometer session timer"
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[#38BDF8]/30 bg-white dark:bg-[#0B172F] text-slate-500 dark:text-[#BAE6FD] hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#38BDF8]"
+              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-500 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             >
               <RotateCcw size={16} strokeWidth={1.75} />
             </button>
