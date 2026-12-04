@@ -72,7 +72,7 @@ export function RestTimerCard({ agility }: RestTimerCardProps) {
               Rest Timer
             </div>
             <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-              Agility -{reductionSeconds}s (base {defaultSeconds}s)
+              60s base − {reductionSeconds}s Agility ({defaultSeconds}s default)
             </div>
           </div>
         </div>
@@ -130,6 +130,10 @@ export function RestTimerCard({ agility }: RestTimerCardProps) {
           <RotateCcw size={15} strokeWidth={1.75} />
         </button>
       </div>
+
+      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+        Time rest between sets (15s–180s). Higher Agility trims −1s per 5 AGI (min 15s); vibrates at 00:00.
+      </p>
     </div>
   );
 }

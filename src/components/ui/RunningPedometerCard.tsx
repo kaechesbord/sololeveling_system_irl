@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Activity,
-  ArrowLeftRight,
   Check,
   Footprints,
   Pause,
@@ -122,8 +121,43 @@ export function RunningPedometerCard({
     onSetSlotValue(slotProgress.slot, parsed);
   };
 
+  const handleModeSwitch = (nextVariant: ExerciseVariantId) => {
+    if (nextVariant === slotProgress.variantId || locked) return;
+    if (pedometer.isActive || pedometer.sessionSteps > 0) {
+      pedometer.resetSession();
+    }
+    onSwapVariant(slotProgress.slot, nextVariant);
+  };
+
   return (
     <SystemCard tone={isComplete ? 'accent' : 'default'} padding="md">
+      {/* Cardio Mode Selector (Preserves each exercise's own progress) */}
+      {!locked && (
+        <div className="mb-3 grid grid-cols-3 gap-1.5 p-1 rounded-[4px] bg-slate-100 dark:bg-[#040B1A] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.22)]">
+          <button
+            type="button"
+            aria-current="true"
+            className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold bg-[var(--sys-accent-strong)] text-white whitespace-nowrap"
+          >
+            Running
+          </button>
+          <button
+            type="button"
+            onClick={() => handleModeSwitch('jump_rope')}
+            className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
+          >
+            Jump Rope
+          </button>
+          <button
+            type="button"
+            onClick={() => handleModeSwitch('plank')}
+            className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
+          >
+            Plank
+          </button>
+        </div>
+      )}
+
       {/* Header Row */}
       <div className="flex flex-wrap items-start justify-between gap-2 mb-3.5">
         <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -158,25 +192,14 @@ export function RunningPedometerCard({
 
         <div className="flex items-center gap-2 shrink-0 py-1">
           {!locked && (
-            <>
-              <button
-                type="button"
-                onClick={() => setAdjustOpen((a) => !a)}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--sys-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
-              >
-                <SlidersHorizontal size={13} strokeWidth={1.75} />
-                <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onSwapVariant(slotProgress.slot, 'plank')}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
-              >
-                <ArrowLeftRight size={14} strokeWidth={1.75} />
-                <span>Plank Alt</span>
-              </button>
-            </>
+            <button
+              type="button"
+              onClick={() => setAdjustOpen((a) => !a)}
+              className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--sys-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
+            >
+              <SlidersHorizontal size={13} strokeWidth={1.75} />
+              <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
+            </button>
           )}
 
           <span

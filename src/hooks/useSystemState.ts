@@ -850,7 +850,7 @@ export function useSystemState() {
         const nextProfile = { ...prev.profile };
         const nextHighscores = { ...prev.profile.highscores };
 
-        if (meta.unit === 'reps') {
+        if (meta.unit === 'reps' || meta.unit === 'jumps') {
           nextHighscores.totalLifetimeReps = Math.max(
             0,
             nextHighscores.totalLifetimeReps + actualDiff
@@ -992,7 +992,8 @@ export function useSystemState() {
           }
         );
 
-        const minTarget = meta.unit === 'steps' ? 100 : 1;
+        const minTarget =
+          meta.unit === 'steps' ? 100 : meta.unit === 'jumps' ? 25 : 1;
         const maxTarget = Math.max(meta.maxTarget * 2, 50000);
         const resolvedTarget =
           nextTarget === null

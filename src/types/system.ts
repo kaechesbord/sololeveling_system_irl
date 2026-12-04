@@ -32,10 +32,11 @@ export type ExerciseVariantId =
   | 'v_ups'
   | 'leg_raises'
   | 'running'
+  | 'jump_rope'
   | 'plank'
   | 'hollow_body_hold';
 
-export type ExerciseUnit = 'reps' | 'steps' | 's';
+export type ExerciseUnit = 'reps' | 'steps' | 'jumps' | 's';
 
 export type StatKey = 'strength' | 'agility' | 'vitality' | 'sense' | 'intelligence';
 

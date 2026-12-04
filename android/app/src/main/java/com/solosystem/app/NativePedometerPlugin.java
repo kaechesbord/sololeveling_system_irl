@@ -45,6 +45,8 @@ public class NativePedometerPlugin extends Plugin {
                 JSObject data = new JSObject();
                 data.put("sessionSteps", intent.getIntExtra("sessionSteps", 0));
                 data.put("pendingSteps", intent.getIntExtra("pendingSteps", 0));
+                String mode = intent.getStringExtra("sensitivity");
+                data.put("sensitivity", mode != null ? mode : "walk");
                 notifyListeners("stepUpdate", data);
             }
         };
@@ -163,6 +165,26 @@ public class NativePedometerPlugin extends Plugin {
             PedometerService.PREFS_NAME,
             Context.MODE_PRIVATE
         );
+        String expectedMode = call.getString("expectedMode", "");
+        String activeSensitivity = prefs.getString(PedometerService.KEY_SENSITIVITY, "walk");
+        boolean isJumpRope = "jump_rope".equals(activeSensitivity);
+
+        boolean modeMatches =
+            expectedMode == null || expectedMode.isEmpty() ||
+            ("jump_rope".equals(expectedMode) && isJumpRope) ||
+            ("pedometer".equals(expectedMode) && !isJumpRope);
+
+        if (!modeMatches) {
+            JSObject mismatch = new JSObject();
+            mismatch.put("pendingSteps", 0);
+            mismatch.put("sessionSteps", 0);
+            mismatch.put("isActive", false);
+            mismatch.put("startedAtMs", 0L);
+            mismatch.put("sensitivity", activeSensitivity);
+            call.resolve(mismatch);
+            return;
+        }
+
         int pending = prefs.getInt(PedometerService.KEY_PENDING_STEPS, 0);
         int sessionSteps = prefs.getInt(PedometerService.KEY_SESSION_STEPS, 0);
         boolean isActive = prefs.getBoolean(PedometerService.KEY_ACTIVE, false);
@@ -177,6 +199,7 @@ public class NativePedometerPlugin extends Plugin {
         ret.put("sessionSteps", sessionSteps);
         ret.put("isActive", isActive);
         ret.put("startedAtMs", startedAtMs);
+        ret.put("sensitivity", activeSensitivity);
         call.resolve(ret);
     }
 }

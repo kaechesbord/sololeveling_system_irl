@@ -50,6 +50,9 @@ public class PedometerService extends Service implements SensorEventListener {
     private long lastAccelStepTimeMs = 0L;
     private double accelThreshold = 1.15; // default 'walk' sensitivity
     private boolean usingHardwareSteps = false;
+    private boolean jumpRopeMode = false;
+    private boolean pendingJumpCandidate = false;
+    private long lastJumpPeakMs = 0L;
 
     @Override
     public void onCreate() {
@@ -103,6 +106,9 @@ public class PedometerService extends Service implements SensorEventListener {
     }
 
     private void applySensitivity(String sensitivity) {
+        boolean prevJumpMode = jumpRopeMode;
+        jumpRopeMode = "jump_rope".equals(sensitivity);
+
         if ("run".equals(sensitivity)) {
             accelThreshold = 1.80;
         } else if ("balanced".equals(sensitivity)) {
@@ -110,10 +116,15 @@ public class PedometerService extends Service implements SensorEventListener {
         } else {
             accelThreshold = 1.10;
         }
-        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-            .edit()
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        prefs.edit()
             .putString(KEY_SENSITIVITY, sensitivity != null ? sensitivity : "walk")
             .apply();
+
+        if (prevJumpMode != jumpRopeMode && prefs.getBoolean(KEY_ACTIVE, false)) {
+            registerSensors();
+            updateNotification(prefs.getInt(KEY_SESSION_STEPS, 0));
+        }
     }
 
     private void startTracking() {
@@ -158,6 +169,17 @@ public class PedometerService extends Service implements SensorEventListener {
         sensorManager.unregisterListener(this);
         lastCounterValue = -1f;
         usingHardwareSteps = false;
+        wasAboveThreshold = false;
+        pendingJumpCandidate = false;
+        lastJumpPeakMs = 0L;
+        gravityEstimate = 9.81;
+
+        if (jumpRopeMode) {
+            if (accelerometerSensor != null) {
+                sensorManager.registerListener(this, accelerometerSensor, SensorManager.SENSOR_DELAY_GAME);
+            }
+            return;
+        }
 
         // Prefer dedicated low-power hardware step detector / counter
         if (stepDetectorSensor != null) {
@@ -222,23 +244,49 @@ public class PedometerService extends Service implements SensorEventListener {
             if (delta > 0 && delta < 500) {
                 recordSteps(delta);
             }
-        } else if (type == Sensor.TYPE_ACCELEROMETER && !usingHardwareSteps) {
+        } else if (type == Sensor.TYPE_ACCELEROMETER && (jumpRopeMode || !usingHardwareSteps)) {
             double x = event.values[0];
             double y = event.values[1];
             double z = event.values[2];
             double rawMag = Math.sqrt(x * x + y * y + z * z);
-            gravityEstimate = 0.82 * gravityEstimate + 0.18 * rawMag;
-            double delta = Math.abs(rawMag - gravityEstimate);
-            long now = System.currentTimeMillis();
 
-            if (delta >= accelThreshold && !wasAboveThreshold) {
-                wasAboveThreshold = true;
-                if (now - lastAccelStepTimeMs >= 250L) {
-                    lastAccelStepTimeMs = now;
-                    recordSteps(1);
+            if (jumpRopeMode) {
+                gravityEstimate = 0.85 * gravityEstimate + 0.15 * rawMag;
+                double netMag = Math.abs(rawMag - gravityEstimate);
+                long now = System.currentTimeMillis();
+
+                if (netMag >= 16.5 && !wasAboveThreshold) {
+                    wasAboveThreshold = true;
+                    long gap = now - lastJumpPeakMs;
+                    if (gap >= 280L && gap <= 900L) {
+                        if (pendingJumpCandidate) {
+                            pendingJumpCandidate = false;
+                            recordSteps(2);
+                        } else {
+                            recordSteps(1);
+                        }
+                        lastJumpPeakMs = now;
+                    } else if (gap > 900L) {
+                        pendingJumpCandidate = true;
+                        lastJumpPeakMs = now;
+                    }
+                } else if (netMag < 6.5) {
+                    wasAboveThreshold = false;
                 }
-            } else if (delta < accelThreshold * 0.45) {
-                wasAboveThreshold = false;
+            } else {
+                gravityEstimate = 0.82 * gravityEstimate + 0.18 * rawMag;
+                double delta = Math.abs(rawMag - gravityEstimate);
+                long now = System.currentTimeMillis();
+
+                if (delta >= accelThreshold && !wasAboveThreshold) {
+                    wasAboveThreshold = true;
+                    if (now - lastAccelStepTimeMs >= 250L) {
+                        lastAccelStepTimeMs = now;
+                        recordSteps(1);
+                    }
+                } else if (delta < accelThreshold * 0.45) {
+                    wasAboveThreshold = false;
+                }
             }
         }
     }
@@ -259,10 +307,13 @@ public class PedometerService extends Service implements SensorEventListener {
     }
 
     private void broadcastUpdate(int sessionSteps, int pendingSteps) {
+        SharedPreferences prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
+        String activeSens = prefs.getString(KEY_SENSITIVITY, jumpRopeMode ? "jump_rope" : "walk");
         Intent intent = new Intent(BROADCAST_STEP_UPDATE);
         intent.setPackage(getPackageName());
         intent.putExtra("sessionSteps", sessionSteps);
         intent.putExtra("pendingSteps", pendingSteps);
+        intent.putExtra("sensitivity", activeSens);
         sendBroadcast(intent);
     }
 
@@ -289,14 +340,17 @@ public class PedometerService extends Service implements SensorEventListener {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
+        String title = jumpRopeMode ? "System Jump Rope Active" : "System Pedometer Active";
         String body = String.format(
             java.util.Locale.US,
-            "Screen-off tracking active · %,d steps recorded",
+            jumpRopeMode
+                ? "Screen-off jump counting active · %,d jumps recorded"
+                : "Screen-off tracking active · %,d steps recorded",
             sessionSteps
         );
 
         return new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("System Pedometer Active")
+            .setContentTitle(title)
             .setContentText(body)
             .setSmallIcon(android.R.drawable.ic_menu_directions)
             .setOngoing(true)

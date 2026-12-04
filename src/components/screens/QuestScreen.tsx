@@ -29,6 +29,7 @@ import {
   getStreakMultiplier,
   getTargetForVariant,
   getXpNeededForNextLevel,
+  INTEL_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
@@ -37,6 +38,7 @@ import { StatBar } from '@/src/components/ui/StatBar';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
 import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
+import { JumpRopeCard } from '@/src/components/ui/JumpRopeCard';
 import { RestTimerCard } from '@/src/components/ui/RestTimerCard';
 
 interface QuestScreenProps {
@@ -301,7 +303,7 @@ export function QuestScreen({
                 Full-Body Conditioning
               </h1>
               <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mt-0.5">
-                Push · Pull &amp; Posterior · Legs &amp; Core · Running
+                Push · Pull &amp; Posterior · Legs &amp; Core · Cardio
               </p>
             </div>
           </div>
@@ -672,8 +674,8 @@ export function QuestScreen({
                   <div className="text-[13px] font-bold text-slate-900 dark:text-[#F0F7FF]">
                     Discipline &amp; Recovery Check-in
                   </div>
-                  <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-                    +10 XP · +5 Gold · Intelligence progress each
+                  <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
+                    +10 XP · +5 Gold each · INT Progress ({profile.intelProgress}/{INTEL_PROGRESS_PER_STAT})
                   </div>
                 </div>
               </div>
@@ -712,6 +714,10 @@ export function QuestScreen({
                 </span>
               </button>
             </div>
+
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+              Tap once daily when completed (resets at 00:00). Every 6 check-ins grants +1 Intelligence (+3% global XP &amp; Gold per 5 INT).
+            </p>
           </div>
 
           <RestTimerCard agility={profile.stats.agility} />
@@ -786,6 +792,22 @@ export function QuestScreen({
             catalogItem={EXERCISE_CATALOG.running}
             defaultTargetValue={getTargetForVariant(
               'running',
+              profile.level,
+              profile.difficulty,
+              { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
+            )}
+            locked={dailyQuest.dailyClearClaimed}
+            onLog={onLogSlot}
+            onSetSlotValue={onSetSlotValue}
+            onUpdateTarget={onUpdateSlotTarget}
+            onSwapVariant={onSwapSlotVariant}
+          />
+        ) : dailyQuest.slots.cardio_run.variantId === 'jump_rope' ? (
+          <JumpRopeCard
+            slotProgress={dailyQuest.slots.cardio_run}
+            catalogItem={EXERCISE_CATALOG.jump_rope}
+            defaultTargetValue={getTargetForVariant(
+              'jump_rope',
               profile.level,
               profile.difficulty,
               { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }

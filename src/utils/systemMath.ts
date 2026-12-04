@@ -164,6 +164,13 @@ export function getTargetForVariant(
     return Math.min(hardCap, Math.max(minSteps, rounded));
   }
 
+  if (meta.unit === 'jumps') {
+    const rounded = Math.round(resolved / 25) * 25;
+    const minJumps = options?.manaReduced ? 100 : 175;
+    const hardCap = options?.jobChangeActive ? Math.round(meta.maxTarget * 1.15) : meta.maxTarget;
+    return Math.min(hardCap, Math.max(minJumps, rounded));
+  }
+
   if (meta.unit === 's') {
     const rounded = Math.round(resolved / 5) * 5;
     const minSec = options?.manaReduced ? 15 : 25;
@@ -251,6 +258,9 @@ export function getSlotBaseXp(
   }
   if (slot === 'cardio_run') {
     statBonus += getAgilityEfficiencyBonus(stats.agility);
+    if (variantId === 'jump_rope') {
+      statBonus += 0.15; // +15% Agility XP bonus for high-intensity jump rope cardio
+    }
   }
 
   const intBonus = getIntelligenceGlobalBonus(stats.intelligence);

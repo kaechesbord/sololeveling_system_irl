@@ -13,23 +13,28 @@ const SENSITIVITY_THRESHOLDS: Record<SensitivityLevel, number> = {
 };
 
 interface NativePedometerPlugin {
-  start(options: { sensitivity: SensitivityLevel }): Promise<{ started: boolean }>;
+  start(options: { sensitivity: SensitivityLevel | 'jump_rope' }): Promise<{ started: boolean }>;
   stop(): Promise<{ stopped: boolean }>;
   resetSession(): Promise<void>;
-  setSensitivity(options: { sensitivity: SensitivityLevel }): Promise<void>;
-  consumePendingSteps(): Promise<{
+  setSensitivity(options: { sensitivity: SensitivityLevel | 'jump_rope' }): Promise<void>;
+  consumePendingSteps(options?: { expectedMode?: 'pedometer' | 'jump_rope' }): Promise<{
     pendingSteps: number;
     sessionSteps: number;
     isActive: boolean;
     startedAtMs: number;
+    sensitivity?: string;
   }>;
   addListener(
     eventName: 'stepUpdate',
-    listenerFunc: (data: { sessionSteps: number; pendingSteps: number }) => void
+    listenerFunc: (data: {
+      sessionSteps: number;
+      pendingSteps: number;
+      sensitivity?: string;
+    }) => void
   ): Promise<PluginListenerHandle>;
 }
 
-const NativePedometer = registerPlugin<NativePedometerPlugin>('NativePedometer');
+export const NativePedometer = registerPlugin<NativePedometerPlugin>('NativePedometer');
 
 interface UsePedometerOptions {
   disabled?: boolean;
@@ -111,7 +116,11 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
 
     isDrainingRef.current = true;
     try {
-      const res = await NativePedometer.consumePendingSteps();
+      const res = await NativePedometer.consumePendingSteps({ expectedMode: 'pedometer' });
+      if (res.sensitivity === 'jump_rope') {
+        setIsActive(false);
+        return;
+      }
       if (res.pendingSteps > 0) {
         onStepsRef.current(res.pendingSteps);
         setSensorConfirmed(true);
@@ -156,8 +165,8 @@ export function usePedometer({ disabled = false, onStepsRecorded }: UsePedometer
 
     void drainNativeSteps();
 
-    NativePedometer.addListener('stepUpdate', () => {
-      if (!mounted) return;
+    NativePedometer.addListener('stepUpdate', (data) => {
+      if (!mounted || data.sensitivity === 'jump_rope') return;
       void drainNativeSteps();
     })
       .then((handle) => {
