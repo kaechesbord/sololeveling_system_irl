@@ -33,11 +33,13 @@ import {
 } from '@/src/utils/systemMath';
 import { TITLES_CATALOG } from '@/src/data/rpgData';
 import { buildSortedLeaderboard } from '@/src/data/mockHunters';
+import { getTranslations } from '@/src/i18n/translations';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { StatBar } from '@/src/components/ui/StatBar';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface StatusScreenProps {
   state: SystemState;
@@ -53,6 +55,7 @@ export function StatusScreen({
   onEquipTitle,
 }: StatusScreenProps) {
   const { profile, titles, jobChangeState } = state;
+  const t = getTranslations(profile.language);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(profile.name);
 
@@ -83,6 +86,22 @@ export function StatusScreen({
     setEditingName(false);
   };
 
+  const localizedEquippedTitle = t.titles[titles.equipped]?.name ?? profile.title;
+
+  const statCtx = {
+    value: profile.stats.strength,
+    strBonusPct,
+    agiBonusPct,
+    restSecs,
+    maxShields,
+    hiddenPct: hiddenQuestPct,
+    senseProg: profile.senseProgress,
+    senseMax: SENSE_PROGRESS_PER_STAT,
+    intGlobalPct,
+    intelProg: profile.intelProgress,
+    intelMax: INTEL_PROGRESS_PER_STAT,
+  };
+
   const statRows: {
     key: StatKey;
     code: string;
@@ -93,46 +112,57 @@ export function StatusScreen({
   }[] = [
     {
       key: 'strength',
-      code: 'STR',
-      name: 'Strength',
+      code: t.status.stats.strength.code,
+      name: t.status.stats.strength.name,
       value: profile.stats.strength,
-      effect: `Strength XP +${strBonusPct}% · ${
-        profile.stats.strength >= 15
-          ? 'Tier 2 Variations Unlocked (+25% XP)'
-          : 'Unlocks Tier 2 at 15 STR'
-      }`,
+      effect: t.status.stats.strength.plainEffect({
+        ...statCtx,
+        value: profile.stats.strength,
+      }),
       icon: <Zap size={18} strokeWidth={1.75} />,
     },
     {
       key: 'agility',
-      code: 'AGI',
-      name: 'Agility',
+      code: t.status.stats.agility.code,
+      name: t.status.stats.agility.name,
       value: profile.stats.agility,
-      effect: `Run/Cardio XP & Gold +${agiBonusPct}% · Rest Timer ${restSecs}s`,
+      effect: t.status.stats.agility.plainEffect({
+        ...statCtx,
+        value: profile.stats.agility,
+      }),
       icon: <TrendingUp size={18} strokeWidth={1.75} />,
     },
     {
       key: 'vitality',
-      code: 'VIT',
-      name: 'Vitality',
+      code: t.status.stats.vitality.code,
+      name: t.status.stats.vitality.name,
       value: profile.stats.vitality,
-      effect: `Max Fatigue Shields: ${maxShields} (+1 per 10 VIT)`,
+      effect: t.status.stats.vitality.plainEffect({
+        ...statCtx,
+        value: profile.stats.vitality,
+      }),
       icon: <Heart size={18} strokeWidth={1.75} />,
     },
     {
       key: 'sense',
-      code: 'SEN',
-      name: 'Sense',
+      code: t.status.stats.sense.code,
+      name: t.status.stats.sense.name,
       value: profile.stats.sense,
-      effect: `Sudden Quest Rate ${hiddenQuestPct}% · Pre-10AM (${profile.senseProgress}/${SENSE_PROGRESS_PER_STAT})`,
+      effect: t.status.stats.sense.plainEffect({
+        ...statCtx,
+        value: profile.stats.sense,
+      }),
       icon: <Eye size={18} strokeWidth={1.75} />,
     },
     {
       key: 'intelligence',
-      code: 'INT',
-      name: 'Intelligence',
+      code: t.status.stats.intelligence.code,
+      name: t.status.stats.intelligence.name,
       value: profile.stats.intelligence,
-      effect: `Global XP & Gold +${intGlobalPct}% · Habits (${profile.intelProgress}/${INTEL_PROGRESS_PER_STAT})`,
+      effect: t.status.stats.intelligence.plainEffect({
+        ...statCtx,
+        value: profile.stats.intelligence,
+      }),
       icon: <Brain size={18} strokeWidth={1.75} />,
     },
   ];
@@ -141,13 +171,13 @@ export function StatusScreen({
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
       {/* Hunter Identity & Rank Card */}
       <SystemCard tone="hero">
-        <SystemWindowHeader title="STATUS" />
+        <SystemWindowHeader title={t.status.headerTitle} />
 
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-4 min-w-0 flex-1">
             <ProgressRing value={profile.currentXp} max={xpNeeded} size={76} strokeWidth={6}>
               <span className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
-                Lv.
+                {t.common.levelShort}
               </span>
               <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] leading-none">
                 {profile.level}
@@ -155,8 +185,10 @@ export function StatusScreen({
             </ProgressRing>
 
             <div className="min-w-0 flex-1">
-              <div className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] truncate">
-                {rank} · {profile.hunterClass} · {profile.title}
+              <div className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
+                <TappableName
+                  text={`${rank} · ${profile.hunterClass} · ${localizedEquippedTitle}`}
+                />
               </div>
 
               {editingName ? (
@@ -174,9 +206,9 @@ export function StatusScreen({
                   </ActionButton>
                 </form>
               ) : (
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow truncate">
-                    {profile.name}
+                <div className="flex items-center gap-1.5 mt-0.5 min-w-0">
+                  <h1 className="text-[22px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow min-w-0 flex-1">
+                    <TappableName text={profile.name} />
                   </h1>
                   <button
                     type="button"
@@ -184,26 +216,28 @@ export function StatusScreen({
                       setNameInput(profile.name);
                       setEditingName(true);
                     }}
-                    aria-label="Edit hunter name"
-                    className="p-1.5 rounded-[4px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[rgba(var(--sys-accent-rgb),0.1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+                    aria-label={t.common.adjust}
+                    className="p-1.5 rounded-[4px] text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-[rgba(var(--sys-accent-rgb),0.1)] shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                   >
                     <Edit2 size={15} strokeWidth={1.75} />
                   </button>
                 </div>
               )}
 
-              <div className="flex items-center gap-3 text-[12px] font-semibold text-[var(--sys-accent-text)] mt-1 tabular-nums">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] font-semibold text-[var(--sys-accent-text)] mt-1 tabular-nums">
                 <span className="inline-flex items-center gap-1">
                   <Coins size={13} strokeWidth={1.75} />
-                  <span>{profile.gold.toLocaleString()} Gold</span>
+                  <span>
+                    {profile.gold.toLocaleString()} {t.common.gold}
+                  </span>
                 </span>
                 <span aria-hidden="true">·</span>
                 <span>
                   {jobChangeState.status === 'completed'
-                    ? 'Monarch Awakened'
+                    ? t.status.monarchAwakened
                     : profile.level >= 20
-                      ? 'Job Change Ready'
-                      : `Job Change at Lv. 20`}
+                      ? t.status.jobReady
+                      : t.status.jobAt20}
                 </span>
               </div>
             </div>
@@ -214,15 +248,17 @@ export function StatusScreen({
           <StatBar
             value={profile.currentXp}
             max={xpNeeded}
-            labelLeft="Level Progression"
+            labelLeft={t.status.levelProgression}
             labelRight={`${profile.currentXp.toLocaleString()} / ${xpNeeded.toLocaleString()} XP`}
           />
-          <div className="flex items-center justify-between text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-            <span>Lifetime XP: {profile.totalXpEarned.toLocaleString()}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
+            <span>
+              {t.status.lifetimeXp}: {profile.totalXpEarned.toLocaleString()}
+            </span>
             <span>
               {nextRank
-                ? `Next Tier: ${nextRank.nextRank} at Lv. ${nextRank.targetLevel}`
-                : 'Maximum Tier Reached'}
+                ? t.status.nextTier(nextRank.nextRank, nextRank.targetLevel)
+                : t.status.maxTierReached}
             </span>
           </div>
         </div>
@@ -237,10 +273,10 @@ export function StatusScreen({
             </div>
             <div>
               <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-                Streak &amp; Fatigue Shields
+                {t.status.streakShieldsTitle}
               </h2>
               <p className="text-[12px] text-slate-500 dark:text-slate-400">
-                Streak XP Multiplier:{' '}
+                {t.status.streakMultLabel}:{' '}
                 <span className="tabular-nums font-semibold text-slate-900 dark:text-white">
                   {multiplier.toFixed(2)}x
                 </span>
@@ -250,9 +286,12 @@ export function StatusScreen({
 
           <div className="text-right tabular-nums">
             <div className="text-[22px] font-bold text-slate-900 dark:text-white leading-none">
-              {profile.currentStreak}d
+              {profile.currentStreak}
+              {t.common.dayShort}
             </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Current</div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+              {t.status.currentLabel}
+            </div>
           </div>
         </div>
 
@@ -260,21 +299,21 @@ export function StatusScreen({
           <div className="flex items-center justify-between text-[13px] mb-2">
             <span className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
               <Shield size={15} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
-              <span>Active Fatigue Shields</span>
+              <span>{t.status.activeShieldsLabel}</span>
             </span>
             <span className="font-semibold tabular-nums text-[var(--sys-accent-text)]">
-              {profile.fatigueShields.current} / {maxShields} Ready
+              {t.status.shieldsReady(profile.fatigueShields.current, maxShields)}
             </span>
           </div>
           <StatBar
             value={daysTowardNextShield}
             max={7}
             height="sm"
-            labelLeft="Shield Regen & Blessed Box Cycle"
-            labelRight={`${daysTowardNextShield} / 7 days`}
+            labelLeft={t.status.shieldCycleLabel}
+            labelRight={`${daysTowardNextShield} / 7 ${t.common.days}`}
           />
           <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-2.5 leading-relaxed">
-            Vitality grants +1 max shield every 10 VIT. Automatically absorbs 1 missed quest cycle to preserve your streak and prevent Penalty Zone.
+            {t.status.shieldExplain}
           </p>
         </div>
       </SystemCard>
@@ -284,10 +323,10 @@ export function StatusScreen({
         <div className="flex items-center justify-between gap-2 mb-4">
           <div>
             <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-              Core Attributes
+              {t.status.coreAttributesTitle}
             </h2>
             <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-              +{STAT_POINTS_PER_LEVEL} Stat Points awarded on every level-up
+              {t.status.statPointsPerLevelNote(STAT_POINTS_PER_LEVEL)}
             </p>
           </div>
           <div
@@ -297,7 +336,7 @@ export function StatusScreen({
                 : 'border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-slate-500 dark:text-slate-400'
             }`}
           >
-            {profile.statPointsAvailable} Available
+            {t.status.availablePoints(profile.statPointsAvailable)}
           </div>
         </div>
 
@@ -335,7 +374,7 @@ export function StatusScreen({
                   variant={profile.statPointsAvailable > 0 ? 'primary' : 'secondary'}
                   disabled={profile.statPointsAvailable <= 0}
                   onClick={() => onAllocateStat(stat.key)}
-                  aria-label={`Allocate Stat Point to ${stat.name}`}
+                  aria-label={`+1 ${stat.name}`}
                 >
                   +1
                 </ActionButton>
@@ -351,11 +390,11 @@ export function StatusScreen({
           <div className="flex items-center gap-2">
             <Crown size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
             <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-              Equippable Titles
+              {t.status.titlesCardTitle}
             </h2>
           </div>
           <span className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-            {titles.unlocked.length} / {TITLES_CATALOG.length} Unlocked
+            {t.status.titlesUnlockedCount(titles.unlocked.length, TITLES_CATALOG.length)}
           </span>
         </div>
 
@@ -363,32 +402,33 @@ export function StatusScreen({
           {TITLES_CATALOG.map((item) => {
             const isUnlocked = titles.unlocked.includes(item.id);
             const isEquipped = titles.equipped === item.id;
+            const titleText = t.titles[item.id];
 
             return (
               <div
                 key={item.id}
                 className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
               >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 min-w-0">
                     <span
-                      className={`text-[14px] font-bold truncate ${
+                      className={`text-[14px] font-bold min-w-0 flex-1 ${
                         isUnlocked
                           ? 'text-slate-900 dark:text-white'
                           : 'text-slate-400 dark:text-slate-500'
                       }`}
                     >
-                      {item.name}
+                      <TappableName text={titleText.name} />
                     </span>
                     {!isUnlocked && (
                       <Lock size={13} strokeWidth={1.75} className="text-slate-400 shrink-0" />
                     )}
                   </div>
                   <div className="text-[11px] font-semibold text-[var(--sys-accent-text)] mt-0.5">
-                    {item.passiveLabel}
+                    {titleText.passiveLabel}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                    {item.requirement}
+                    {titleText.requirement}
                   </div>
                 </div>
 
@@ -399,7 +439,11 @@ export function StatusScreen({
                   onClick={() => onEquipTitle(item.id)}
                   className="shrink-0"
                 >
-                  {isEquipped ? 'Equipped' : isUnlocked ? 'Equip' : 'Locked'}
+                  {isEquipped
+                    ? t.status.equippedBtn
+                    : isUnlocked
+                      ? t.status.equipBtn
+                      : t.status.lockedBtn}
                 </ActionButton>
               </div>
             );
@@ -412,38 +456,38 @@ export function StatusScreen({
         <div className="flex items-center gap-2 mb-4">
           <Award size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-[#F0F7FF]">
-            Personal Highscores
+            {t.status.highscoresTitle}
           </h2>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              Longest Streak
+              {t.status.longestStreak}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] mt-1">
-              {profile.highscores.longestStreak} days
+              {profile.highscores.longestStreak} {t.common.days}
             </div>
           </div>
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              Peak Single-Day
+              {t.status.peakSingleDay}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] mt-1">
-              {profile.highscores.highestSingleDayReps.toLocaleString()} reps
+              {profile.highscores.highestSingleDayReps.toLocaleString()} {t.common.units.reps}
             </div>
           </div>
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              Lifetime Volume
+              {t.status.lifetimeVolume}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] mt-1">
-              {profile.highscores.totalLifetimeReps.toLocaleString()} reps
+              {profile.highscores.totalLifetimeReps.toLocaleString()} {t.common.units.reps}
             </div>
           </div>
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              Running Distance
+              {t.status.runningDistance}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] mt-1">
               {stepsToKm(profile.highscores.totalLifetimeSteps).toFixed(2)} km
@@ -451,18 +495,19 @@ export function StatusScreen({
           </div>
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              Boss Raids Cleared
+              {t.status.bossRaidsCleared}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] mt-1">
-              {profile.highscores.dungeonsCleared} · Early {profile.highscores.earlyClearsCount}
+              {profile.highscores.dungeonsCleared} · {t.status.earlyClearsShort}{' '}
+              {profile.highscores.earlyClearsCount}
             </div>
           </div>
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              Association Tier
+              {t.status.associationTier}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-[var(--sys-accent-text)] mt-1">
-              Top {Math.max(1, 100 - percentile)}%
+              {t.status.topPct(Math.max(1, 100 - percentile))}
             </div>
           </div>
         </div>

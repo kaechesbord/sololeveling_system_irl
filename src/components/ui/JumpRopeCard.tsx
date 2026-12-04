@@ -14,17 +14,21 @@ import {
   ExerciseCatalogItem,
   ExerciseSlot,
   ExerciseVariantId,
+  Language,
   SlotProgress,
 } from '@/src/types/system';
+import { getTranslations } from '@/src/i18n/translations';
 import { useJumpRope } from '@/src/hooks/useJumpRope';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface JumpRopeCardProps {
   slotProgress: SlotProgress;
   catalogItem: ExerciseCatalogItem;
   defaultTargetValue: number;
+  language?: Language;
   locked?: boolean;
   onLog: (slot: ExerciseSlot, delta: number) => void;
   onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
@@ -36,12 +40,15 @@ export function JumpRopeCard({
   slotProgress,
   catalogItem,
   defaultTargetValue,
+  language = 'en',
   locked = false,
   onLog,
   onSetSlotValue,
   onUpdateTarget,
   onSwapVariant,
 }: JumpRopeCardProps) {
+  const t = getTranslations(language);
+  const exText = t.exercises.jump_rope;
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [customOpen, setCustomOpen] = useState(false);
   const [customValue, setCustomValue] = useState('');
@@ -78,23 +85,21 @@ export function JumpRopeCard({
 
   const statusText = (() => {
     if (jumpRope.sensorStatus === 'denied') {
-      return 'Allow Motion / Activity permission';
+      return t.jumpRope.status.denied;
     }
     if (jumpRope.sensorStatus === 'unsupported') {
-      return 'No accelerometer · Use manual buttons';
+      return t.jumpRope.status.unsupported;
     }
     if (jumpRope.isNativeBackgroundSupported) {
       if (jumpRope.isActive) {
-        return 'Pocket counter + Wake Lock · Safe to lock';
+        return t.jumpRope.status.nativeActive;
       }
-      return 'Winter Pocket Mode · Screen-off ready';
+      return t.jumpRope.status.nativeIdle;
     }
     if (jumpRope.isActive) {
-      return jumpRope.wakeLockActive
-        ? 'Wake Lock + Pocket sensor active'
-        : 'Pocket sensor active';
+      return t.jumpRope.status.webActive;
     }
-    return jumpRope.sensorConfirmed ? 'Sensor ready' : 'Haptic tick every 25 jumps';
+    return jumpRope.sensorConfirmed ? t.pedometer.status.webConfirmed : t.jumpRope.status.webReady;
   })();
 
   const handleModeSwitch = async (nextVariant: ExerciseVariantId) => {
@@ -137,21 +142,21 @@ export function JumpRopeCard({
             onClick={() => handleModeSwitch('running')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            Running
+            {t.quest.cardioModes.running}
           </button>
           <button
             type="button"
             aria-current="true"
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold bg-[var(--sys-accent-strong)] text-white whitespace-nowrap"
           >
-            Jump Rope
+            {t.quest.cardioModes.jump_rope}
           </button>
           <button
             type="button"
             onClick={() => handleModeSwitch('plank')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            Plank
+            {t.quest.cardioModes.plank}
           </button>
         </div>
       )}
@@ -173,16 +178,20 @@ export function JumpRopeCard({
             )}
           </div>
 
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] truncate">
-              Winter Cardio · +15% Agility XP
-            </div>
-            <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] truncate mt-0.5">
-              {catalogItem.name}
+          <div className="min-w-0 flex-1">
+            <TappableName
+              text={t.jumpRope.subtitle}
+              className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]"
+            />
+            <h3 className="mt-0.5 min-w-0">
+              <TappableName
+                text={exText.name}
+                className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF]"
+              />
             </h3>
             {slotProgress.manaReduced && (
               <div className="text-[11px] font-semibold text-[var(--sys-accent-text)] mt-0.5">
-                Mana Potion (-25% Target)
+                {t.quest.manaPotionBadge}
               </div>
             )}
           </div>
@@ -196,7 +205,7 @@ export function JumpRopeCard({
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--sys-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
             >
               <SlidersHorizontal size={13} strokeWidth={1.75} />
-              <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
+              <span>{adjustOpen ? t.common.done : t.common.adjust}</span>
             </button>
           )}
 
@@ -219,8 +228,10 @@ export function JumpRopeCard({
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
-                Daily Jump Target (250–1,500)
-                {isCustomTarget && <span className="ml-1.5 text-[var(--sys-accent)]">· Custom</span>}
+                {t.jumpRope.goalLabel}
+                {isCustomTarget && (
+                  <span className="ml-1.5 text-[var(--sys-accent)]">{t.quest.customBadge}</span>
+                )}
               </span>
               {isCustomTarget && (
                 <button
@@ -229,7 +240,9 @@ export function JumpRopeCard({
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline"
                 >
                   <RotateCcw size={12} strokeWidth={1.75} />
-                  <span>Reset ({defaultTargetValue.toLocaleString()})</span>
+                  <span>
+                    {t.common.reset} ({defaultTargetValue.toLocaleString()})
+                  </span>
                 </button>
               )}
             </div>
@@ -271,11 +284,11 @@ export function JumpRopeCard({
                   max="5000"
                   value={targetInput}
                   onChange={(e) => setTargetInput(e.target.value)}
-                  aria-label="Set daily jump target"
+                  aria-label={t.jumpRope.goalLabel}
                   className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
-                  Set
+                  {t.common.set}
                 </ActionButton>
               </form>
             </div>
@@ -284,7 +297,7 @@ export function JumpRopeCard({
           <div className="pt-2.5 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)]">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
-                Lower or Edit Logged Jumps
+                {t.jumpRope.lowerLoggedLabel}
               </span>
               {slotProgress.completedValue > 0 && (
                 <button
@@ -292,7 +305,7 @@ export function JumpRopeCard({
                   onClick={() => onSetSlotValue(slotProgress.slot, 0)}
                   className="text-[11px] font-semibold text-slate-500 hover:text-[#EF4444]"
                 >
-                  Clear to 0
+                  {t.common.clearToZero}
                 </button>
               )}
             </div>
@@ -324,11 +337,11 @@ export function JumpRopeCard({
                   max="20000"
                   value={loggedInput}
                   onChange={(e) => setLoggedInput(e.target.value)}
-                  aria-label="Set logged jump count"
+                  aria-label={t.jumpRope.lowerLoggedLabel}
                   className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
-                  Save
+                  {t.common.save}
                 </ActionButton>
               </form>
             </div>
@@ -349,7 +362,7 @@ export function JumpRopeCard({
               {pct}%
             </span>
             <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              Jumps
+              {t.jumpRope.ringLabel}
             </span>
           </ProgressRing>
 
@@ -357,17 +370,17 @@ export function JumpRopeCard({
             <div className="text-[19px] sm:text-[21px] font-bold tabular-nums text-slate-900 dark:text-white leading-tight">
               {slotProgress.completedValue.toLocaleString()}
               <span className="text-[12px] font-medium text-slate-400 dark:text-slate-500 ml-1 whitespace-nowrap">
-                / {slotProgress.targetValue.toLocaleString()} jumps
+                / {slotProgress.targetValue.toLocaleString()} {t.common.units.jumps}
               </span>
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-              Pocket accelerometer (16.5+ m/s² peak · 280–900ms cadence).
+              {t.jumpRope.pocketGuide}
             </div>
 
             {jumpRope.isActive && (
               <div className="mt-2">
                 <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 mb-1 tabular-nums">
-                  <span>Vertical Impulse</span>
+                  <span>{t.jumpRope.impulseSignal}</span>
                   <span>{jumpRope.peakSignal.toFixed(1)} m/s²</span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#131B2E] overflow-hidden">
@@ -384,21 +397,21 @@ export function JumpRopeCard({
         {/* 3-Column Live Session Stats */}
         <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-slate-200/80 dark:border-white/[0.06] text-[11px] tabular-nums">
           <div>
-            <div className="text-slate-400 dark:text-slate-500">Session</div>
+            <div className="text-slate-400 dark:text-slate-500">{t.jumpRope.session}</div>
             <div className="font-semibold text-slate-900 dark:text-white text-[13px]">
               +{jumpRope.sessionJumps.toLocaleString()}
             </div>
           </div>
           <div>
-            <div className="text-slate-400 dark:text-slate-500">Time</div>
+            <div className="text-slate-400 dark:text-slate-500">{t.jumpRope.time}</div>
             <div className="font-mono-tabular font-semibold text-slate-900 dark:text-white text-[13px]">
               {mins}:{secs}
             </div>
           </div>
           <div>
-            <div className="text-slate-400 dark:text-slate-500">Jump Cadence</div>
+            <div className="text-slate-400 dark:text-slate-500">{t.jumpRope.cadence}</div>
             <div className="font-semibold text-slate-900 dark:text-white text-[13px]">
-              {jumpRope.liveJpm} JPM
+              {jumpRope.liveJpm} {t.jumpRope.jpmUnit}
             </div>
           </div>
         </div>
@@ -410,7 +423,7 @@ export function JumpRopeCard({
               {statusText}
             </span>
             <span className="text-slate-500 dark:text-slate-400">
-              Vibrate tick: 25 jumps
+              {t.jumpRope.vibrateRule}
             </span>
           </div>
 
@@ -425,12 +438,12 @@ export function JumpRopeCard({
               {jumpRope.isActive ? (
                 <>
                   <Pause size={16} strokeWidth={1.75} />
-                  <span>Pause</span>
+                  <span>{t.common.pause}</span>
                 </>
               ) : (
                 <>
                   <Play size={16} strokeWidth={1.75} />
-                  <span>Start Jump Counter</span>
+                  <span>{t.jumpRope.startBtn}</span>
                 </>
               )}
             </ActionButton>
@@ -440,7 +453,7 @@ export function JumpRopeCard({
               variant="secondary"
               disabled={locked}
               onClick={jumpRope.tapManualJump}
-              title="Record 1 jump manually"
+              title="+1"
               className="px-3"
             >
               <Activity size={16} strokeWidth={1.75} />
@@ -450,7 +463,7 @@ export function JumpRopeCard({
             <button
               type="button"
               onClick={jumpRope.resetSession}
-              aria-label="Reset jump rope session"
+              aria-label={t.common.reset}
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-500 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             >
               <RotateCcw size={16} strokeWidth={1.75} />
@@ -478,7 +491,7 @@ export function JumpRopeCard({
           type="button"
           disabled={locked || slotProgress.completedValue <= 0}
           onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
-          aria-label={`Lower jumps by ${catalogItem.stepUndo}`}
+          aria-label={`-${catalogItem.stepUndo}`}
           className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
         >
           <Minus size={18} strokeWidth={1.75} />
@@ -488,7 +501,7 @@ export function JumpRopeCard({
           type="button"
           disabled={locked}
           onClick={() => setCustomOpen((o) => !o)}
-          aria-label="Custom add or lower jumps"
+          aria-label="+"
           className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
             customOpen
               ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
@@ -514,7 +527,7 @@ export function JumpRopeCard({
             max="5000"
             value={customValue}
             onChange={(e) => setCustomValue(e.target.value)}
-            placeholder="Amount (jumps)"
+            placeholder={t.quest.amountPlaceholder(t.common.units.jumps)}
             className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[#040B1A] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
           />
           <ActionButton
@@ -524,10 +537,10 @@ export function JumpRopeCard({
             disabled={slotProgress.completedValue <= 0}
             onClick={() => handleCustomDelta(-1)}
           >
-            - Lower
+            {t.quest.lowerBtn}
           </ActionButton>
           <ActionButton type="submit" size="sm" variant="primary">
-            + Add
+            {t.quest.addBtn}
           </ActionButton>
         </form>
       )}

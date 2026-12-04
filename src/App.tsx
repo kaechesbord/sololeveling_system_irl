@@ -13,8 +13,10 @@ import {
 import { TabId } from '@/src/types/system';
 import { getHunterRank } from '@/src/utils/systemMath';
 import { useSystemState } from '@/src/hooks/useSystemState';
+import { getTranslations } from '@/src/i18n/translations';
 import { SystemAlertBanner } from '@/src/components/SystemAlertBanner';
 import { BlessedBoxModal } from '@/src/components/ui/BlessedBoxModal';
+import { TappableName } from '@/src/components/ui/TappableName';
 import { QuestScreen } from '@/src/components/screens/QuestScreen';
 import { StatusScreen } from '@/src/components/screens/StatusScreen';
 import { ShopScreen } from '@/src/components/screens/ShopScreen';
@@ -61,6 +63,8 @@ export default function App() {
     setPreferPlankOverRun,
     setDifficulty,
     setTheme,
+    setLanguage,
+    restoreBackupState,
     setTopInsetPx,
     updateHunterName,
     toggleFriend,
@@ -72,6 +76,8 @@ export default function App() {
   } = useSystemState();
 
   const { profile, inventory } = state;
+  const language = profile.language;
+  const t = getTranslations(language);
   const rank = getHunterRank(profile.level);
   const totalInventoryCount = Object.values(inventory).reduce((sum, n) => sum + (n ?? 0), 0);
 
@@ -83,40 +89,34 @@ export default function App() {
   }[] = [
     {
       id: 'quest',
-      label: 'Quest',
+      label: t.nav.tabs.quest,
       icon: <CheckSquare size={19} strokeWidth={1.75} />,
     },
     {
       id: 'status',
-      label: 'Status',
+      label: t.nav.tabs.status,
       icon: <User size={19} strokeWidth={1.75} />,
       badge: profile.statPointsAvailable > 0 ? profile.statPointsAvailable : undefined,
     },
     {
       id: 'shop',
-      label: 'Shop',
+      label: t.nav.tabs.shop,
       icon: <ShoppingBag size={19} strokeWidth={1.75} />,
       badge: totalInventoryCount > 0 ? totalInventoryCount : undefined,
     },
     {
       id: 'rankings',
-      label: 'Ranks',
+      label: t.nav.tabs.rankings,
       icon: <Trophy size={19} strokeWidth={1.75} />,
     },
     {
       id: 'system',
-      label: 'System',
+      label: t.nav.tabs.system,
       icon: <Settings size={19} strokeWidth={1.75} />,
     },
   ];
 
-  const tabTitles: Record<TabId, string> = {
-    quest: 'Daily Quest',
-    status: 'Hunter Status',
-    shop: 'System Shop',
-    rankings: 'Rankings',
-    system: 'System Settings',
-  };
+  const tabTitles = t.nav.titles;
 
   return (
     <div className="min-h-dvh system-canvas-bg text-[#0F172A] dark:text-[#F0F7FF] flex flex-col lg:flex-row transition-colors duration-150">
@@ -125,12 +125,12 @@ export default function App() {
         <div>
           <div className="flex items-center justify-between px-2 mb-6">
             <span className="font-display text-[20px] font-bold tracking-[0.14em] uppercase text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow whitespace-nowrap shrink-0">
-              System
+              {t.common.systemBrand}
             </span>
             <button
               type="button"
               onClick={() => setTheme(profile.theme === 'dark' ? 'light' : 'dark')}
-              aria-label="Toggle color theme"
+              aria-label={t.nav.toggleThemeAria}
               className="w-9 h-9 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             >
               {profile.theme === 'dark' ? (
@@ -173,21 +173,26 @@ export default function App() {
 
         {/* Compact Hunter Summary Card at Sidebar Footer */}
         <div className="p-4 rounded-[4px] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] bg-slate-50 dark:bg-[var(--sys-surface-dark)] space-y-1.5">
-          <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400 truncate">
-            {profile.name} · {profile.hunterClass}
+          <div className="text-[12px] font-medium text-slate-500 dark:text-slate-400">
+            <TappableName text={`${profile.name} · ${profile.hunterClass}`} />
           </div>
           <div className="flex items-center justify-between tabular-nums">
             <span className="text-[14px] font-bold text-slate-900 dark:text-white">
-              {rank} · Lv. {profile.level}
+              {rank} · {t.common.levelShort} {profile.level}
             </span>
             <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--sys-accent-text)]">
               <Flame size={15} strokeWidth={1.75} />
-              <span>{profile.currentStreak}d</span>
+              <span>
+                {profile.currentStreak}
+                {t.common.dayShort}
+              </span>
             </span>
           </div>
           <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--sys-accent-text)] tabular-nums">
             <Coins size={13} strokeWidth={1.75} />
-            <span>{profile.gold.toLocaleString()} Gold</span>
+            <span>
+              {profile.gold.toLocaleString()} {t.common.gold}
+            </span>
           </div>
         </div>
       </aside>
@@ -202,13 +207,14 @@ export default function App() {
           className="lg:hidden sticky top-0 z-30 border-b border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-bar-dark)]"
         >
           <div className="min-h-[54px] px-4 py-2 flex items-center justify-between gap-2">
-            <span className="font-display text-[16px] font-bold tracking-[0.06em] uppercase text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow whitespace-nowrap truncate">
-              {tabTitles[activeTab]}
-            </span>
+            <div className="min-w-0 flex-1 font-display text-[16px] font-bold tracking-[0.06em] uppercase text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow">
+              <TappableName text={tabTitles[activeTab]} />
+            </div>
 
             <div className="flex items-center gap-2 text-[11.5px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums whitespace-nowrap shrink-0">
               <span>
-                {rank.replace('-Rank', '')} · Lv.{profile.level}
+                {rank.replace('-Rank', '')} · {t.common.levelShort}
+                {profile.level}
               </span>
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-1 text-slate-900 dark:text-[#F0F7FF] font-semibold">
@@ -218,7 +224,10 @@ export default function App() {
               <span aria-hidden="true">·</span>
               <span className="inline-flex items-center gap-0.5 text-slate-900 dark:text-[#F0F7FF] font-semibold">
                 <Flame size={14} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
-                <span>{profile.currentStreak}d</span>
+                <span>
+                  {profile.currentStreak}
+                  {t.common.dayShort}
+                </span>
               </span>
             </div>
           </div>
@@ -232,21 +241,27 @@ export default function App() {
           <div className="flex items-center gap-3 text-[13px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
             <span>{rank}</span>
             <span aria-hidden="true">·</span>
-            <span>Level {profile.level}</span>
+            <span>
+              {t.common.levelFull} {profile.level}
+            </span>
             <span aria-hidden="true">·</span>
             <span className="font-semibold text-[var(--sys-accent-text)]">
-              {profile.gold.toLocaleString()} Gold
+              {profile.gold.toLocaleString()} {t.common.gold}
             </span>
             <span aria-hidden="true">·</span>
             <span className="font-semibold text-slate-900 dark:text-[#F0F7FF]">
-              {profile.currentStreak} Day Streak
+              {profile.currentStreak} {t.nav.dayStreak}
             </span>
           </div>
         </header>
 
         {/* Scrollable Workspace */}
         <main className="flex-1 w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-10">
-          <SystemAlertBanner alerts={alerts} onDismiss={dismissAlert} />
+          <SystemAlertBanner
+            alerts={alerts}
+            language={language}
+            onDismiss={dismissAlert}
+          />
 
           {activeTab === 'quest' && (
             <QuestScreen
@@ -305,6 +320,8 @@ export default function App() {
               onSetPreferPlankOverRun={setPreferPlankOverRun}
               onSetTheme={setTheme}
               onSetCustomTheme={setCustomTheme}
+              onSetLanguage={setLanguage}
+              onRestoreBackup={restoreBackupState}
               onSavePreset={saveWorkoutPreset}
               onApplyPreset={applyWorkoutPreset}
               onDeletePreset={deleteWorkoutPreset}
@@ -365,7 +382,11 @@ export default function App() {
         })}
       </nav>
 
-      <BlessedBoxModal reward={lastBlessedReward} onClose={clearBlessedReward} />
+      <BlessedBoxModal
+        reward={lastBlessedReward}
+        language={language}
+        onClose={clearBlessedReward}
+      />
     </div>
   );
 }

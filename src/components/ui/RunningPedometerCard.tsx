@@ -12,8 +12,10 @@ import {
   ExerciseCatalogItem,
   ExerciseSlot,
   ExerciseVariantId,
+  Language,
   SlotProgress,
 } from '@/src/types/system';
+import { getTranslations } from '@/src/i18n/translations';
 import { stepsToKm } from '@/src/utils/systemMath';
 import {
   PacePreset,
@@ -23,11 +25,13 @@ import {
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface RunningPedometerCardProps {
   slotProgress: SlotProgress;
   catalogItem: ExerciseCatalogItem;
   defaultTargetValue: number;
+  language?: Language;
   locked?: boolean;
   onLog: (slot: ExerciseSlot, delta: number) => void;
   onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
@@ -39,12 +43,15 @@ export function RunningPedometerCard({
   slotProgress,
   catalogItem,
   defaultTargetValue,
+  language = 'en',
   locked = false,
   onLog,
   onSetSlotValue,
   onUpdateTarget,
   onSwapVariant,
 }: RunningPedometerCardProps) {
+  const t = getTranslations(language);
+  const exText = t.exercises.running;
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [targetInput, setTargetInput] = useState(String(slotProgress.targetValue));
   const [loggedInput, setLoggedInput] = useState(String(slotProgress.completedValue));
@@ -77,34 +84,36 @@ export function RunningPedometerCard({
   const secs = String(pedometer.elapsedSeconds % 60).padStart(2, '0');
 
   const paceOptions: { label: string; spm: PacePreset }[] = [
-    { label: 'Walk 110', spm: 110 },
-    { label: 'Jog 150', spm: 150 },
-    { label: 'Run 175', spm: 175 },
+    { label: t.pedometer.paceOptions.walk, spm: 110 },
+    { label: t.pedometer.paceOptions.jog, spm: 150 },
+    { label: t.pedometer.paceOptions.run, spm: 175 },
   ];
 
   const sensitivityOptions: { label: string; value: SensitivityLevel }[] = [
-    { label: 'Walk', value: 'walk' },
-    { label: 'Balanced', value: 'balanced' },
-    { label: 'Run', value: 'run' },
+    { label: t.pedometer.sensitivityOptions.walk, value: 'walk' },
+    { label: t.pedometer.sensitivityOptions.balanced, value: 'balanced' },
+    { label: t.pedometer.sensitivityOptions.run, value: 'run' },
   ];
 
   const motionBarPct = Math.min(100, Math.round((pedometer.motionImpulse / 3) * 100));
 
   const statusText = (() => {
     if (pedometer.mode === 'cadence') {
-      return `${pedometer.pacePreset} spm`;
+      return t.pedometer.status.cadence(pedometer.pacePreset);
     }
     if (pedometer.sensorStatus === 'denied') {
-      return 'Allow Physical Activity';
+      return t.pedometer.status.denied;
     }
     if (pedometer.sensorStatus === 'unsupported') {
-      return 'No sensor · Use Cadence';
+      return t.pedometer.status.unsupported;
     }
     if (pedometer.isNativeBackgroundSupported) {
-      if (pedometer.isActive) return 'Tracking · Safe to lock screen';
-      return 'Counts even with screen off';
+      if (pedometer.isActive) return t.pedometer.status.nativeActive;
+      return t.pedometer.status.nativeIdle;
     }
-    return pedometer.sensorConfirmed ? 'Sensor active' : 'Ready for movement';
+    return pedometer.sensorConfirmed
+      ? t.pedometer.status.webConfirmed
+      : t.pedometer.status.webReady;
   })();
 
   const handleTargetSubmit = (e: React.FormEvent) => {
@@ -139,21 +148,21 @@ export function RunningPedometerCard({
             aria-current="true"
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold bg-[var(--sys-accent-strong)] text-white whitespace-nowrap"
           >
-            Running
+            {t.quest.cardioModes.running}
           </button>
           <button
             type="button"
             onClick={() => handleModeSwitch('jump_rope')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            Jump Rope
+            {t.quest.cardioModes.jump_rope}
           </button>
           <button
             type="button"
             onClick={() => handleModeSwitch('plank')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            Plank
+            {t.quest.cardioModes.plank}
           </button>
         </div>
       )}
@@ -175,16 +184,20 @@ export function RunningPedometerCard({
             )}
           </div>
 
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] truncate">
-              Running &amp; Cardio · {catalogItem.muscleGroup}
-            </div>
-            <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] truncate mt-0.5">
-              {catalogItem.name}
+          <div className="min-w-0 flex-1">
+            <TappableName
+              text={`${t.pedometer.subtitle} · ${exText.muscleGroup}`}
+              className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]"
+            />
+            <h3 className="mt-0.5 min-w-0">
+              <TappableName
+                text={exText.name}
+                className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF]"
+              />
             </h3>
             {slotProgress.manaReduced && (
               <div className="text-[11px] font-semibold text-[var(--sys-accent-text)] mt-0.5">
-                Mana Potion (-25% Target)
+                {t.quest.manaPotionBadge}
               </div>
             )}
           </div>
@@ -198,7 +211,7 @@ export function RunningPedometerCard({
               className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--sys-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
             >
               <SlidersHorizontal size={13} strokeWidth={1.75} />
-              <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
+              <span>{adjustOpen ? t.common.done : t.common.adjust}</span>
             </button>
           )}
 
@@ -220,8 +233,10 @@ export function RunningPedometerCard({
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
-                Daily Step Goal
-                {isCustomTarget && <span className="ml-1.5 text-[var(--sys-accent)]">· Custom</span>}
+                {t.pedometer.goalLabel}
+                {isCustomTarget && (
+                  <span className="ml-1.5 text-[var(--sys-accent)]">{t.quest.customBadge}</span>
+                )}
               </span>
               {isCustomTarget && (
                 <button
@@ -230,7 +245,9 @@ export function RunningPedometerCard({
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline"
                 >
                   <RotateCcw size={12} strokeWidth={1.75} />
-                  <span>Reset ({defaultTargetValue.toLocaleString()})</span>
+                  <span>
+                    {t.common.reset} ({defaultTargetValue.toLocaleString()})
+                  </span>
                 </button>
               )}
             </div>
@@ -272,11 +289,11 @@ export function RunningPedometerCard({
                   max="50000"
                   value={targetInput}
                   onChange={(e) => setTargetInput(e.target.value)}
-                  aria-label="Set daily step target"
+                  aria-label={t.pedometer.goalLabel}
                   className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
-                  Set
+                  {t.common.set}
                 </ActionButton>
               </form>
             </div>
@@ -285,7 +302,7 @@ export function RunningPedometerCard({
           <div className="pt-2.5 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)]">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
-                Lower or Edit Logged Steps
+                {t.pedometer.lowerLoggedLabel}
               </span>
               {slotProgress.completedValue > 0 && (
                 <button
@@ -293,7 +310,7 @@ export function RunningPedometerCard({
                   onClick={() => onSetSlotValue(slotProgress.slot, 0)}
                   className="text-[11px] font-semibold text-slate-500 hover:text-[#EF4444]"
                 >
-                  Clear to 0
+                  {t.common.clearToZero}
                 </button>
               )}
             </div>
@@ -325,11 +342,11 @@ export function RunningPedometerCard({
                   max="100000"
                   value={loggedInput}
                   onChange={(e) => setLoggedInput(e.target.value)}
-                  aria-label="Set logged step count"
+                  aria-label={t.pedometer.lowerLoggedLabel}
                   className="w-full min-w-[60px] min-h-[36px] px-2 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
-                  Save
+                  {t.common.save}
                 </ActionButton>
               </form>
             </div>
@@ -350,7 +367,7 @@ export function RunningPedometerCard({
               {pct}%
             </span>
             <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              Steps
+              {t.pedometer.ringLabel}
             </span>
           </ProgressRing>
 
@@ -362,13 +379,16 @@ export function RunningPedometerCard({
               </span>
             </div>
             <div className="text-[12px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
-              {totalKm.toFixed(2)} / {targetKm.toFixed(2)} km estimated
+              {t.pedometer.kmEstimated(totalKm.toFixed(2), targetKm.toFixed(2))}
             </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+              {t.pedometer.pocketGuide}
+            </p>
 
             {pedometer.isActive && pedometer.mode === 'sensor' && (
               <div className="mt-2">
                 <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 mb-1 tabular-nums">
-                  <span>Motion Signal</span>
+                  <span>{t.pedometer.motionSignal}</span>
                   <span>{pedometer.motionImpulse.toFixed(1)} m/s²</span>
                 </div>
                 <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#131B2E] overflow-hidden">
@@ -385,21 +405,21 @@ export function RunningPedometerCard({
         {/* 3-Column Live Session Stats */}
         <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-slate-200/80 dark:border-white/[0.06] text-[11px] tabular-nums">
           <div>
-            <div className="text-slate-400 dark:text-slate-500">Session</div>
+            <div className="text-slate-400 dark:text-slate-500">{t.pedometer.session}</div>
             <div className="font-semibold text-slate-900 dark:text-white text-[13px]">
               +{pedometer.sessionSteps.toLocaleString()}
             </div>
           </div>
           <div>
-            <div className="text-slate-400 dark:text-slate-500">Time</div>
+            <div className="text-slate-400 dark:text-slate-500">{t.pedometer.time}</div>
             <div className="font-mono-tabular font-semibold text-slate-900 dark:text-white text-[13px]">
               {mins}:{secs}
             </div>
           </div>
           <div>
-            <div className="text-slate-400 dark:text-slate-500">Cadence</div>
+            <div className="text-slate-400 dark:text-slate-500">{t.pedometer.cadence}</div>
             <div className="font-semibold text-slate-900 dark:text-white text-[13px]">
-              {pedometer.liveCadence} spm
+              {pedometer.liveCadence} {t.pedometer.spmUnit}
             </div>
           </div>
         </div>
@@ -417,7 +437,7 @@ export function RunningPedometerCard({
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                Motion Sensor
+                {t.pedometer.sensorMode}
               </button>
               <button
                 type="button"
@@ -428,7 +448,7 @@ export function RunningPedometerCard({
                     : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                Cadence Pace
+                {t.pedometer.cadenceMode}
               </button>
             </div>
 
@@ -450,7 +470,7 @@ export function RunningPedometerCard({
                       : 'border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-slate-300'
                   }`}
                 >
-                  {opt.label} Mode
+                  {opt.label}
                 </button>
               ))}
             </div>
@@ -485,12 +505,12 @@ export function RunningPedometerCard({
               {pedometer.isActive ? (
                 <>
                   <Pause size={16} strokeWidth={1.75} />
-                  <span>Pause</span>
+                  <span>{t.common.pause}</span>
                 </>
               ) : (
                 <>
                   <Play size={16} strokeWidth={1.75} />
-                  <span>Start Pedometer</span>
+                  <span>{t.pedometer.startBtn}</span>
                 </>
               )}
             </ActionButton>
@@ -500,7 +520,7 @@ export function RunningPedometerCard({
               variant="secondary"
               disabled={locked}
               onClick={pedometer.tapManualStep}
-              title="Record single stride manually"
+              title="+1"
               className="px-3"
             >
               <Activity size={16} strokeWidth={1.75} />
@@ -510,7 +530,7 @@ export function RunningPedometerCard({
             <button
               type="button"
               onClick={pedometer.resetSession}
-              aria-label="Reset pedometer session timer"
+              aria-label={t.common.reset}
               className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-500 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             >
               <RotateCcw size={16} strokeWidth={1.75} />
@@ -530,7 +550,7 @@ export function RunningPedometerCard({
             onClick={() => onLog(slotProgress.slot, amt)}
             className="w-full tabular-nums px-2"
           >
-            +{amt >= 1000 ? `${amt / 1000}k` : amt} steps
+            +{amt >= 1000 ? `${amt / 1000}k` : amt} {t.common.unitsShort.steps}
           </ActionButton>
         ))}
       </div>

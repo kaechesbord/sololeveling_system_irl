@@ -10,6 +10,7 @@ import {
   ExerciseVariantId,
   HiddenQuestState,
   JobChangeState,
+  Language,
   ReminderSchedule,
   ShopItemId,
   SlotProgress,
@@ -21,6 +22,7 @@ import {
   VariantLogEntry,
   WorkoutPreset,
 } from '@/src/types/system';
+import { getTranslations } from '@/src/i18n/translations';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import { HIDDEN_QUEST_TEMPLATES, SHOP_ITEMS, TITLES_BY_ID } from '@/src/data/rpgData';
 import {
@@ -193,6 +195,7 @@ function createInitialState(): SystemState {
       preferPlankOverRun: false,
       theme: 'dark',
       customTheme: 'system_blue',
+      language: 'en',
       topInsetPx: 0,
       highscores: {
         longestStreak: 0,
@@ -339,6 +342,7 @@ function normalizeSystemState(raw: SystemState): SystemState {
         migratedJobState.status === 'completed'
           ? (raw.profile?.customTheme ?? 'system_blue')
           : 'system_blue',
+      language: raw.profile?.language === 'bs' ? 'bs' : 'en',
       topInsetPx: raw.profile?.topInsetPx ?? 0,
       customPresets: raw.profile?.customPresets ?? [],
       highscores: {
@@ -435,19 +439,25 @@ function processDayRollover(
   let nextJobChange = { ...state.jobChangeState };
   let rolloverAlert: SystemAlert | null = null;
 
+  const isBs = nextProfile.language === 'bs';
+
   if (usedRestPass) {
     rolloverAlert = {
       id: `restpass-${Date.now()}`,
       tone: 'info',
-      title: 'Recovery Rest Pass Honored',
-      message: `Streak of ${nextProfile.currentStreak} days preserved cleanly. New Daily Quest issued.`,
+      title: isBs ? 'Dan za Oporavak Priznat' : 'Recovery Rest Pass Honored',
+      message: isBs
+        ? `Streak od ${nextProfile.currentStreak} dana je sačuvan. Stigao je novi Dnevni Quest.`
+        : `Streak of ${nextProfile.currentStreak} days preserved cleanly. New Daily Quest issued.`,
     };
   } else if (hadStealthProtection && !state.dailyQuest.dailyClearClaimed) {
     rolloverAlert = {
       id: `stealth-${Date.now()}`,
       tone: 'info',
-      title: 'Stealth Stone Protection',
-      message: 'Penalty timer bypassed while Stealth Mode was active.',
+      title: isBs ? 'Zaštita Kamena Skrivanja' : 'Stealth Stone Protection',
+      message: isBs
+        ? 'Kazneni tajmer je preskočen dok je Skriveni Mod bio aktivan.'
+        : 'Penalty timer bypassed while Stealth Mode was active.',
     };
   } else if (missedPreviousDay && !state.penaltyQuest.active) {
     if (nextProfile.fatigueShields.current > 0) {
@@ -456,8 +466,10 @@ function processDayRollover(
       rolloverAlert = {
         id: `shield-${Date.now()}`,
         tone: 'info',
-        title: 'Fatigue Shield Consumed',
-        message: `Vitality protected your ${nextProfile.currentStreak}d streak and prevented the Penalty Zone.`,
+        title: isBs ? 'Štit od Umora Iskorišten' : 'Fatigue Shield Consumed',
+        message: isBs
+          ? `Vitalnost je zaštitila tvoj ${nextProfile.currentStreak}d streak i spriječila Kaznenu Zonu.`
+          : `Vitality protected your ${nextProfile.currentStreak}d streak and prevented the Penalty Zone.`,
       };
     } else {
       nextProfile.currentStreak = 0;
@@ -482,17 +494,20 @@ function processDayRollover(
       rolloverAlert = {
         id: `penalty-${Date.now()}`,
         tone: 'warning',
-        title: 'Penalty Zone Activated',
-        message:
-          'Previous Daily Quest expired without a Fatigue Shield. Complete Penalty Recovery to restore full XP & Gold.',
+        title: isBs ? 'Kaznena Zona Aktivirana' : 'Penalty Zone Activated',
+        message: isBs
+          ? 'Prethodni Dnevni Quest je istekao bez Štita od Umora. Završi Kazneni Oporavak za puni XP i Gold.'
+          : 'Previous Daily Quest expired without a Fatigue Shield. Complete Penalty Recovery to restore full XP & Gold.',
       };
     }
   } else {
     rolloverAlert = {
       id: `newday-${Date.now()}`,
       tone: 'info',
-      title: 'New Daily Quest Issued',
-      message: 'Today’s 4-slot muscle-group rotation is ready.',
+      title: isBs ? 'Stigao Novi Dnevni Quest' : 'New Daily Quest Issued',
+      message: isBs
+        ? 'Današnje 4 vježbe za cijelo tijelo su spremne.'
+        : 'Today’s 4-slot muscle-group rotation is ready.',
     };
   }
 
@@ -604,6 +619,8 @@ export function useSystemState() {
   }, []);
 
   const enablePushNotifications = useCallback(async () => {
+    const lang = state.profile.language;
+    const isBs = lang === 'bs';
     const nextPerm = await requestPushPermission();
     setPushPermission(nextPerm);
     if (nextPerm === 'granted') {
@@ -613,39 +630,53 @@ export function useSystemState() {
         const effectiveReminders = stealthActive
           ? state.profile.reminders.map((r) => ({ ...r, enabled: false }))
           : state.profile.reminders;
-        await syncNativeDailyReminders(effectiveReminders);
+        await syncNativeDailyReminders(effectiveReminders, lang);
         await scheduleNativeTestNotification({
-          title: 'System Push Alerts Active',
+          title: isBs ? 'Sistem Push Obavijesti Aktivne' : 'System Push Alerts Active',
           body: stealthActive
-            ? 'Push enabled (currently paused while Stealth Stone is active).'
-            : 'Daily Morning, Midday, and Evening reminders are now scheduled.',
+            ? isBs
+              ? 'Push uključen (pauzirano dok traje Kamen Skrivanja).'
+              : 'Push enabled (currently paused while Stealth Stone is active).'
+            : isBs
+              ? 'Jutarnji, podnevni i večernji podsjetnici su sada zakazani.'
+              : 'Daily Morning, Midday, and Evening reminders are now scheduled.',
           delayMs: 1500,
         });
       } else {
         await dispatchPushNotification({
-          title: 'System Push Alerts Active',
-          body: 'Morning, midday, and evening quest reminders will appear as push notifications.',
+          title: isBs ? 'Sistem Push Obavijesti Aktivne' : 'System Push Alerts Active',
+          body: isBs
+            ? 'Jutarnji, podnevni i večernji podsjetnici stizat će kao push obavijesti.'
+            : 'Morning, midday, and evening quest reminders will appear as push notifications.',
           tag: 'system-push-enabled',
         });
       }
       pushAlert({
         tone: 'success',
-        title: 'Push Notifications Enabled',
+        title: isBs ? 'Push Obavijesti Uključene' : 'Push Notifications Enabled',
         message: isNativeNotificationPlatform()
-          ? 'Daily quest reminders are scheduled natively with Doze bypass.'
-          : 'Daily quest alerts will now deliver as device push notifications.',
+          ? isBs
+            ? 'Dnevni podsjetnici su zakazani na uređaju.'
+            : 'Daily quest reminders are scheduled natively with Doze bypass.'
+          : isBs
+            ? 'Dnevna upozorenja sada stižu kao push obavijesti.'
+            : 'Daily quest alerts will now deliver as device push notifications.',
       });
     } else if (nextPerm === 'denied') {
       pushAlert({
         tone: 'warning',
-        title: 'Notification Permission Denied',
+        title: isBs ? 'Dozvola za Obavijesti Odbijena' : 'Notification Permission Denied',
         message: isNativeNotificationPlatform()
-          ? 'Allow notifications for Solo System in Android App Settings to receive reminders.'
-          : 'Enable notifications in your browser site settings to receive push alerts.',
+          ? isBs
+            ? 'Dozvoli obavijesti za Solo System u Postavkama mobitela.'
+            : 'Allow notifications for Solo System in Android App Settings to receive reminders.'
+          : isBs
+            ? 'Uključi obavijesti u postavkama preglednika.'
+            : 'Enable notifications in your browser site settings to receive push alerts.',
       });
     }
     return nextPerm;
-  }, [pushAlert, state.activeEffects.stealthUntil, state.profile.reminders]);
+  }, [pushAlert, state.activeEffects.stealthUntil, state.profile.language, state.profile.reminders]);
 
   useEffect(() => {
     let mounted = true;
@@ -660,7 +691,7 @@ export function useSystemState() {
           const effective = stealthActive
             ? state.profile.reminders.map((r) => ({ ...r, enabled: false }))
             : state.profile.reminders;
-          syncNativeDailyReminders(effective);
+          syncNativeDailyReminders(effective, state.profile.language);
         }
       });
     } else {
@@ -723,7 +754,7 @@ export function useSystemState() {
           };
           changed = true;
           if (isNativeNotificationPlatform()) {
-            syncNativeDailyReminders(updated.profile.reminders);
+            syncNativeDailyReminders(updated.profile.reminders, updated.profile.language);
           }
         }
 
@@ -784,6 +815,9 @@ export function useSystemState() {
       ).length;
       const countdown = getCountdownToMidnight(now);
 
+      const isBs = state.profile.language === 'bs';
+      const t = getTranslations(state.profile.language);
+
       state.profile.reminders.forEach((reminder) => {
         if (!reminder.enabled || reminder.time !== currentHm) return;
         const fireKey = `${today}:${reminder.id}`;
@@ -792,23 +826,27 @@ export function useSystemState() {
         sentMap[fireKey] = true;
         savePersistentItem(NOTIFIED_STORAGE_KEY, JSON.stringify(sentMap));
 
-        const title = reminder.label;
+        const title = t.system.reminderLabels[reminder.id] ?? reminder.label;
         let message = '';
         let urgent = false;
 
         if (reminder.id === 'morning') {
-          message = 'System Alert: New Daily Quest issued.';
+          message = t.nativeNotifications.morning.body;
         } else if (reminder.id === 'midday') {
           message =
             remaining === 0
-              ? 'Progress check: All 4 exercises complete. Ready to claim.'
-              : `Progress check: ${remaining}/4 exercises remaining.`;
+              ? t.system.reminderBodies.middayAllDone
+              : t.system.reminderBodies.middayRemaining(remaining);
         } else {
           urgent = remaining > 0;
           message =
             remaining === 0
-              ? 'Daily Quest secured ahead of midnight expiration.'
-              : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
+              ? isBs
+                ? 'Dnevni Quest je siguran prije ponoćnog reseta.'
+                : 'Daily Quest secured ahead of midnight expiration.'
+              : isBs
+                ? `Upozorenje: još ${countdown.hoursRemainingDecimal}h do isteka Dnevnog Questa.`
+                : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
         }
 
         pushAlert({ tone: urgent ? 'warning' : 'info', title, message });
@@ -825,6 +863,7 @@ export function useSystemState() {
     pushAlert,
     state.activeEffects.stealthUntil,
     state.dailyQuest.slots,
+    state.profile.language,
     state.profile.reminders,
   ]);
 
@@ -915,11 +954,14 @@ export function useSystemState() {
             nextJobChange = { ...nextJobChange, status: 'available' };
           }
 
+          const isBs = nextProfile.language === 'bs';
           if (leveled.levelsGained > 0) {
             gainedLevelAlert = {
               tone: 'success',
-              title: `Level Up · Level ${leveled.newLevel}`,
-              message: `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
+              title: isBs ? `Novi Nivo · Nivo ${leveled.newLevel}` : `Level Up · Level ${leveled.newLevel}`,
+              message: isBs
+                ? `Osvojeno +${leveled.statPointsGained} Stat Poena. Rasporedi ih u Statusu.`
+                : `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
             };
           }
         }
@@ -932,10 +974,13 @@ export function useSystemState() {
           const rolled = maybeSpawnHiddenQuest(prev, false);
           if (rolled.triggered && rolled.hiddenQuest) {
             nextHiddenQuest = rolled.hiddenQuest;
+            const isBs = prev.profile.language === 'bs';
             hiddenQuestAlert = {
               tone: 'info',
-              title: 'Sudden Quest Detected (Sense)',
-              message: `${rolled.hiddenQuest.title}: Complete ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} within 15 minutes.`,
+              title: isBs ? 'Iznenadni Quest Otkriven (Percepcija)' : 'Sudden Quest Detected (Sense)',
+              message: isBs
+                ? `${rolled.hiddenQuest.title}: Završi ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} za 15 minuta.`
+                : `${rolled.hiddenQuest.title}: Complete ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} within 15 minutes.`,
             };
           }
         }
@@ -1031,10 +1076,13 @@ export function useSystemState() {
           }
 
           if (leveled.levelsGained > 0) {
+            const isBs = nextProfile.language === 'bs';
             gainedLevelAlert = {
               tone: 'success',
-              title: `Level Up · Level ${leveled.newLevel}`,
-              message: `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
+              title: isBs ? `Novi Nivo · Nivo ${leveled.newLevel}` : `Level Up · Level ${leveled.newLevel}`,
+              message: isBs
+                ? `Osvojeno +${leveled.statPointsGained} Stat Poena. Rasporedi ih u Statusu.`
+                : `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
             };
           }
         }
@@ -1262,30 +1310,42 @@ export function useSystemState() {
 
       const totalNewStatPoints = leveled.statPointsGained + extraJobStatPoints;
 
+      const isBs = prev.profile.language === 'bs';
       if (jobCompletedNow) {
         outcomeAlert = {
           tone: 'success',
-          title: 'Job Change Complete: Shadow Monarch',
-          message:
-            '+5 Stat Points, Shadow Monarch Title, Violet Theme & Custom Workout Presets unlocked!',
+          title: isBs ? 'Promjena Klase Završena: Vladar Sjenki' : 'Job Change Complete: Shadow Monarch',
+          message: isBs
+            ? '+5 Stat Poena, Titula Vladar Sjenki, Ljubičasta Tema i Sačuvani Treninzi su otključani!'
+            : '+5 Stat Points, Shadow Monarch Title, Violet Theme & Custom Workout Presets unlocked!',
         };
       } else if (earnedMilestoneRewards) {
         outcomeAlert = {
           tone: 'success',
-          title: `7-Day Milestone · +${bonusXp} XP · +${goldEarned} Gold`,
-          message:
-            'Received 1x Random Blessed Box in Inventory and regenerated Fatigue Shield.',
+          title: isBs
+            ? `7-Dnevni Milestone · +${bonusXp} XP · +${goldEarned} Gold`
+            : `7-Day Milestone · +${bonusXp} XP · +${goldEarned} Gold`,
+          message: isBs
+            ? 'Dobio si 1x Blagoslovljenu Kutiju u Inventaru i obnovio Štit od Umora.'
+            : 'Received 1x Random Blessed Box in Inventory and regenerated Fatigue Shield.',
         };
       } else {
         outcomeAlert = {
           tone: 'success',
-          title:
-            leveled.levelsGained > 0
+          title: isBs
+            ? leveled.levelsGained > 0
+              ? `Dnevni Quest Završen · Nivo ${leveled.newLevel}`
+              : 'Dnevni Quest Završen'
+            : leveled.levelsGained > 0
               ? `Daily Quest Cleared · Level ${leveled.newLevel}`
               : 'Daily Quest Cleared',
-          message: `+${bonusXp} XP & +${goldEarned} Gold earned.${
-            gainedSense ? ' Early Clear granted +1 Sense!' : ''
-          }${leveled.levelsGained > 0 ? ` +${totalNewStatPoints} Stat Points unlocked.` : ''}`,
+          message: isBs
+            ? `Osvojeno +${bonusXp} XP & +${goldEarned} Gold.${
+                gainedSense ? ' Rani završetak je dao +1 Percepciju!' : ''
+              }${leveled.levelsGained > 0 ? ` Otključano +${totalNewStatPoints} Stat Poena.` : ''}`
+            : `+${bonusXp} XP & +${goldEarned} Gold earned.${
+                gainedSense ? ' Early Clear granted +1 Sense!' : ''
+              }${leveled.levelsGained > 0 ? ` +${totalNewStatPoints} Stat Points unlocked.` : ''}`,
         };
       }
 
@@ -1371,14 +1431,27 @@ export function useSystemState() {
           nextJobChange = { ...nextJobChange, status: 'available' };
         }
 
+        const isBs = prev.profile.language === 'bs';
         habitAlert = {
           tone: 'success',
-          title: habit === 'hydration' ? 'Hydration Goal Logged' : 'Recovery Sleep Logged',
-          message: `+${xpGain} XP & +${goldGain} Gold.${
-            gainedIntel
-              ? ' Discipline milestone reached: +1 Intelligence!'
-              : ` Intelligence progress (${nextIntelProgress}/${INTEL_PROGRESS_PER_STAT}).`
-          }`,
+          title: isBs
+            ? habit === 'hydration'
+              ? 'Dnevna Voda Zabilježena'
+              : 'Dnevni San Zabilježen'
+            : habit === 'hydration'
+              ? 'Hydration Goal Logged'
+              : 'Recovery Sleep Logged',
+          message: isBs
+            ? `+${xpGain} XP & +${goldGain} Gold.${
+                gainedIntel
+                  ? ' Dostignut cilj: +1 Inteligencija!'
+                  : ` Napredak Inteligencije (${nextIntelProgress}/${INTEL_PROGRESS_PER_STAT}).`
+              }`
+            : `+${xpGain} XP & +${goldGain} Gold.${
+                gainedIntel
+                  ? ' Discipline milestone reached: +1 Intelligence!'
+                  : ` Intelligence progress (${nextIntelProgress}/${INTEL_PROGRESS_PER_STAT}).`
+              }`,
         };
 
         return {
@@ -1417,17 +1490,22 @@ export function useSystemState() {
       if (prev.hiddenQuest || prev.dailyQuest.senseRollAttempted) return prev;
       const rolled = maybeSpawnHiddenQuest(prev, true);
 
+      const isBs = prev.profile.language === 'bs';
       if (rolled.triggered && rolled.hiddenQuest) {
         resultAlert = {
           tone: 'success',
-          title: 'Sudden Quest Triggered!',
-          message: `${rolled.hiddenQuest.title}: ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} in 15m.`,
+          title: isBs ? 'Iznenadni Quest Pokrenut!' : 'Sudden Quest Triggered!',
+          message: isBs
+            ? `${rolled.hiddenQuest.title}: ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} za 15 min.`
+            : `${rolled.hiddenQuest.title}: ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} in 15m.`,
         };
       } else {
         resultAlert = {
           tone: 'info',
-          title: 'Sense Scan Complete',
-          message: 'No Sudden Quest anomalies detected nearby today. Upgrade Sense to raise detection odds.',
+          title: isBs ? 'Skeniranje Završeno' : 'Sense Scan Complete',
+          message: isBs
+            ? 'Danas nije otkriven Iznenadni Quest. Povećaj Percepciju za veću šansu.'
+            : 'No Sudden Quest anomalies detected nearby today. Upgrade Sense to raise detection odds.',
         };
       }
 
@@ -1485,10 +1563,13 @@ export function useSystemState() {
           nextJobChange = { ...nextJobChange, status: 'available' };
         }
 
+        const isBs = prev.profile.language === 'bs';
         alertToPush = {
           tone: 'success',
-          title: 'Hidden Quest Cleared!',
-          message: `Awarded +${xpReward} XP & +${goldReward} Gold.`,
+          title: isBs ? 'Iznenadni Quest Završen!' : 'Hidden Quest Cleared!',
+          message: isBs
+            ? `Dodijeljeno +${xpReward} XP & +${goldReward} Gold.`
+            : `Awarded +${xpReward} XP & +${goldReward} Gold.`,
         };
 
         return {
@@ -1552,11 +1633,13 @@ export function useSystemState() {
         if (isResolved) {
           nextPenaltiesCleared += 1;
           nextUnlocked.add('overcame_adversity');
+          const isBs = prev.profile.language === 'bs';
           clearedAlert = {
             tone: 'success',
-            title: 'Penalty Recovery Complete',
-            message:
-              'Full XP rate restored. Title unlocked: "One Who Overcame Adversity".',
+            title: isBs ? 'Kazneni Oporavak Završen' : 'Penalty Recovery Complete',
+            message: isBs
+              ? 'Puni XP vraćen. Otključana titula: "Onaj Koji Je Savladao Nedaću".'
+              : 'Full XP rate restored. Title unlocked: "One Who Overcame Adversity".',
           };
         }
 
@@ -1629,27 +1712,36 @@ export function useSystemState() {
       setState((prev) => {
         const item = SHOP_ITEMS.find((i) => i.id === itemId);
         if (!item) return prev;
+        const isBs = prev.profile.language === 'bs';
+        const localizedName = getTranslations(prev.profile.language).shopItems[itemId].name;
+
         if (prev.profile.level < item.minLevel) {
           alertToShow = {
             tone: 'warning',
-            title: 'Level Requirement Not Met',
-            message: `${item.name} unlocks at Level ${item.minLevel}.`,
+            title: isBs ? 'Nivo Nije Dovoljan' : 'Level Requirement Not Met',
+            message: isBs
+              ? `${localizedName} se otključava na Nivou ${item.minLevel}.`
+              : `${localizedName} unlocks at Level ${item.minLevel}.`,
           };
           return prev;
         }
         if (prev.profile.gold < item.cost) {
           alertToShow = {
             tone: 'warning',
-            title: 'Insufficient Gold',
-            message: `You need ${item.cost} Gold to purchase ${item.name}.`,
+            title: isBs ? 'Nedovoljno Golda' : 'Insufficient Gold',
+            message: isBs
+              ? `Treba ti ${item.cost} Golda za kupovinu: ${localizedName}.`
+              : `You need ${item.cost} Gold to purchase ${localizedName}.`,
           };
           return prev;
         }
 
         alertToShow = {
           tone: 'success',
-          title: `Purchased: ${item.name}`,
-          message: `Added 1x ${item.name} to your Inventory.`,
+          title: isBs ? `Kupljeno: ${localizedName}` : `Purchased: ${localizedName}`,
+          message: isBs
+            ? `Dodato 1x ${localizedName} u tvoj Inventar.`
+            : `Added 1x ${localizedName} to your Inventory.`,
         };
 
         return {
@@ -1678,11 +1770,15 @@ export function useSystemState() {
         if ((prev.inventory.mana_potion ?? 0) <= 0) return prev;
         if (prev.dailyQuest.dailyClearClaimed) return prev;
         const currentSlot = prev.dailyQuest.slots[slot];
+        const isBs = prev.profile.language === 'bs';
+        const t = getTranslations(prev.profile.language);
         if (currentSlot.manaReduced) {
           alertToShow = {
             tone: 'info',
-            title: 'Already Active on Slot',
-            message: 'Mana Potion has already reduced this exercise target today.',
+            title: isBs ? 'Već Aktivno na Ovoj Vježbi' : 'Already Active on Slot',
+            message: isBs
+              ? 'Mana Napitak je već smanjio cilj ove vježbe danas.'
+              : 'Mana Potion has already reduced this exercise target today.',
           };
           return prev;
         }
@@ -1724,10 +1820,14 @@ export function useSystemState() {
         }
 
         const meta = EXERCISE_CATALOG[currentSlot.variantId];
+        const exName = t.exercises[currentSlot.variantId]?.name ?? meta.name;
+        const unitLabel = t.common.units[meta.unit];
         alertToShow = {
           tone: 'success',
-          title: 'Mana Potion Consumed',
-          message: `${meta.name} daily target reduced by 25% to ${reducedTarget.toLocaleString()} ${meta.unit}.`,
+          title: isBs ? 'Mana Napitak Iskorišten' : 'Mana Potion Consumed',
+          message: isBs
+            ? `Cilj za ${exName} smanjen za 25% na ${reducedTarget.toLocaleString()} ${unitLabel}.`
+            : `${exName} daily target reduced by 25% to ${reducedTarget.toLocaleString()} ${unitLabel}.`,
         };
 
         return {
@@ -1763,19 +1863,24 @@ export function useSystemState() {
 
     setState((prev) => {
       if ((prev.inventory.elixir_of_life ?? 0) <= 0) return prev;
+      const isBs = prev.profile.language === 'bs';
       if (prev.activeEffects.restPassDateKey === prev.dailyQuest.dateKey) {
         alertToShow = {
           tone: 'info',
-          title: 'Rest Pass Already Active',
-          message: 'Today is already marked as an excused recovery day.',
+          title: isBs ? 'Dan Odmora Već Aktivan' : 'Rest Pass Already Active',
+          message: isBs
+            ? 'Danas je već označeno kao opravdan dan oporavka.'
+            : 'Today is already marked as an excused recovery day.',
         };
         return prev;
       }
 
       alertToShow = {
         tone: 'success',
-        title: 'Elixir of Life Activated',
-        message: 'Today is marked as an excused Rest Pass. Streak preserved with zero penalty at midnight.',
+        title: isBs ? 'Eliksir Života Aktiviran' : 'Elixir of Life Activated',
+        message: isBs
+          ? 'Danas je slobodan dan odmora. Streak ostaje siguran u ponoć bez kazne.'
+          : 'Today is marked as an excused Rest Pass. Streak preserved with zero penalty at midnight.',
       };
 
       return {
@@ -1803,14 +1908,18 @@ export function useSystemState() {
 
       if (isNativeNotificationPlatform()) {
         syncNativeDailyReminders(
-          prev.profile.reminders.map((r) => ({ ...r, enabled: false }))
+          prev.profile.reminders.map((r) => ({ ...r, enabled: false })),
+          prev.profile.language
         );
       }
 
+      const isBs = prev.profile.language === 'bs';
       alertToShow = {
         tone: 'success',
-        title: 'Stealth Stone Activated (24h)',
-        message: 'Reminder notifications and midnight penalty timers are paused for 24 hours.',
+        title: isBs ? 'Kamen Skrivanja Aktiviran (24h)' : 'Stealth Stone Activated (24h)',
+        message: isBs
+          ? 'Podsjetnici i ponoćne kazne su pauzirani naredna 24 sata.'
+          : 'Reminder notifications and midnight penalty timers are paused for 24 hours.',
       };
 
       return {
@@ -1834,11 +1943,14 @@ export function useSystemState() {
 
     setState((prev) => {
       if ((prev.inventory.dungeon_key ?? 0) <= 0) return prev;
+      const isBs = prev.profile.language === 'bs';
       if (prev.bossRaid.active) {
         alertToShow = {
           tone: 'info',
-          title: 'Instant Dungeon Already Open',
-          message: 'Finish or wait out your current Boss Raid before opening another gate.',
+          title: isBs ? 'Instant Tamnica Već Otvorena' : 'Instant Dungeon Already Open',
+          message: isBs
+            ? 'Završi trenutni Boss Raid prije otvaranja novog ulaza.'
+            : 'Finish or wait out your current Boss Raid before opening another gate.',
         };
         return prev;
       }
@@ -1846,8 +1958,10 @@ export function useSystemState() {
       const now = Date.now();
       alertToShow = {
         tone: 'success',
-        title: 'Instant Dungeon Gate Opened',
-        message: '24-hour Boss Raid active on the Quest screen. Reach 260 combined reps for 3x XP & 150 Gold.',
+        title: isBs ? 'Vrata Instant Tamnice Otvorena' : 'Instant Dungeon Gate Opened',
+        message: isBs
+          ? '24-satni Boss Raid je aktivan na Quest ekranu. Dostigni 260 ponavljanja za 3x XP i 150 Golda.'
+          : '24-hour Boss Raid active on the Quest screen. Reach 260 combined reps for 3x XP & 150 Gold.',
       };
 
       return {
@@ -1886,21 +2000,26 @@ export function useSystemState() {
       };
       const nextEffects = { ...prev.activeEffects };
 
+      const isBs = prev.profile.language === 'bs';
       if (roll < 0.25) {
         nextProfile.statPointsAvailable += 2;
         rewardOutcome = {
           id: `box-${Date.now()}`,
-          label: 'Blessing of Potential',
-          description: 'Allocated directly to your Status screen.',
+          label: isBs ? 'Blagoslov Potencijala' : 'Blessing of Potential',
+          description: isBs
+            ? 'Dodato direktno na tvoj Status ekran.'
+            : 'Allocated directly to your Status screen.',
           rewardType: 'stat_points',
-          amountLabel: '+2 Stat Points',
+          amountLabel: isBs ? '+2 Stat Poena' : '+2 Stat Points',
         };
       } else if (roll < 0.5) {
         nextProfile.gold += 150;
         rewardOutcome = {
           id: `box-${Date.now()}`,
-          label: 'System Treasury Cache',
-          description: 'Added to your Hunter Gold balance.',
+          label: isBs ? 'Sistem Riznica' : 'System Treasury Cache',
+          description: isBs
+            ? 'Dodato u tvoje stanje Golda.'
+            : 'Added to your Hunter Gold balance.',
           rewardType: 'gold',
           amountLabel: '+150 Gold',
         };
@@ -1908,10 +2027,12 @@ export function useSystemState() {
         nextInventory.mana_potion += 1;
         rewardOutcome = {
           id: `box-${Date.now()}`,
-          label: 'Alchemist Reserve',
-          description: 'Added 1x Mana Potion to Inventory.',
+          label: isBs ? 'Rezerva Alhemičara' : 'Alchemist Reserve',
+          description: isBs
+            ? 'Dodat 1x Mana Napitak u Inventar.'
+            : 'Added 1x Mana Potion to Inventory.',
           rewardType: 'mana_potion',
-          amountLabel: '1x Mana Potion',
+          amountLabel: isBs ? '1x Mana Napitak' : '1x Mana Potion',
         };
       } else {
         const currentBoost =
@@ -1921,10 +2042,12 @@ export function useSystemState() {
         nextEffects.xpBoostUntil = currentBoost + 24 * 60 * 60 * 1000;
         rewardOutcome = {
           id: `box-${Date.now()}`,
-          label: 'Monarch Surge Buff',
-          description: 'All exercise, habit, and clear XP doubled for 24 hours.',
+          label: isBs ? 'Pojačanje Vladara' : 'Monarch Surge Buff',
+          description: isBs
+            ? 'Sav XP od vježbi, navika i questova je udvostručen 24 sata.'
+            : 'All exercise, habit, and clear XP doubled for 24 hours.',
           rewardType: 'xp_boost',
-          amountLabel: '24h 2x XP Boost',
+          amountLabel: isBs ? '24h 2x XP Bonus' : '24h 2x XP Boost',
         };
       }
 
@@ -1992,10 +2115,13 @@ export function useSystemState() {
         nextJobChange = { ...nextJobChange, status: 'available' };
       }
 
+      const isBs = prev.profile.language === 'bs';
       outcomeAlert = {
         tone: 'success',
-        title: 'Boss Raid Cleared!',
-        message: `+${xpReward} XP, +${goldReward} Gold, and unlocked Title: "Dungeon Conqueror".`,
+        title: isBs ? 'Boss Raid Završen!' : 'Boss Raid Cleared!',
+        message: isBs
+          ? `+${xpReward} XP, +${goldReward} Gold i otključana titula "Osvajač Tamnice".`
+          : `+${xpReward} XP, +${goldReward} Gold, and unlocked Title: "Dungeon Conqueror".`,
       };
 
       return {
@@ -2078,10 +2204,13 @@ export function useSystemState() {
         return prev;
       }
 
+      const isBs = prev.profile.language === 'bs';
       alertToShow = {
         tone: 'info',
-        title: 'Job Change Quest Accepted',
-        message: '4-Day Trial initiated (+15% Daily Targets). Complete 4 consecutive days with zero misses.',
+        title: isBs ? 'Quest za Promjenu Klase Prihvaćen' : 'Job Change Quest Accepted',
+        message: isBs
+          ? '4-dnevni izazov je počeo (+15% Dnevni Ciljevi). Završi 4 dana zaredom bez propuštanja.'
+          : '4-Day Trial initiated (+15% Daily Targets). Complete 4 consecutive days with zero misses.',
       };
 
       return {
@@ -2120,8 +2249,10 @@ export function useSystemState() {
     (name: string, variants?: Record<ExerciseSlot, ExerciseVariantId>) => {
       const trimmed = name.trim().slice(0, 24);
       if (!trimmed) return;
+      let isBsLang = false;
       setState((prev) => {
         if (prev.jobChangeState.status !== 'completed') return prev;
+        isBsLang = prev.profile.language === 'bs';
         const chosenVariants: Record<ExerciseSlot, ExerciseVariantId> = variants ?? {
           push: prev.dailyQuest.slots.push.variantId,
           pull_posterior: prev.dailyQuest.slots.pull_posterior.variantId,
@@ -2143,8 +2274,10 @@ export function useSystemState() {
       });
       pushAlert({
         tone: 'success',
-        title: 'Workout Preset Saved',
-        message: `"${trimmed}" saved to your Shadow Monarch presets.`,
+        title: isBsLang ? 'Trening Sačuvan' : 'Workout Preset Saved',
+        message: isBsLang
+          ? `"${trimmed}" je sačuvan među tvoje Vladar Sjenki treninge.`
+          : `"${trimmed}" saved to your Shadow Monarch presets.`,
       });
     },
     [pushAlert]
@@ -2153,11 +2286,13 @@ export function useSystemState() {
   const applyWorkoutPreset = useCallback(
     (presetId: string) => {
       let appliedName = '';
+      let isBsLang = false;
       setState((prev) => {
         if (prev.dailyQuest.dailyClearClaimed) return prev;
         const preset = prev.profile.customPresets.find((p) => p.id === presetId);
         if (!preset) return prev;
         appliedName = preset.name;
+        isBsLang = prev.profile.language === 'bs';
 
         let nextLogs = prev.dailyQuest.variantLogs ?? {};
         (Object.keys(prev.dailyQuest.slots) as ExerciseSlot[]).forEach((slot) => {
@@ -2189,8 +2324,10 @@ export function useSystemState() {
       if (appliedName) {
         pushAlert({
           tone: 'success',
-          title: 'Preset Applied',
-          message: `Switched today's quest exercises to "${appliedName}".`,
+          title: isBsLang ? 'Trening Primijenjen' : 'Preset Applied',
+          message: isBsLang
+            ? `Današnje vježbe su prebačene na "${appliedName}".`
+            : `Switched today's quest exercises to "${appliedName}".`,
         });
       }
     },
@@ -2279,6 +2416,66 @@ export function useSystemState() {
     }));
   }, []);
 
+  const setLanguage = useCallback(
+    (language: Language) => {
+      setState((prev) => {
+        if (prev.profile.language === language) return prev;
+        const stealthActive =
+          prev.activeEffects.stealthUntil !== null &&
+          prev.activeEffects.stealthUntil > Date.now();
+        if (isNativeNotificationPlatform()) {
+          const effective = stealthActive
+            ? prev.profile.reminders.map((r) => ({ ...r, enabled: false }))
+            : prev.profile.reminders;
+          syncNativeDailyReminders(effective, language);
+        }
+        return {
+          ...prev,
+          profile: { ...prev.profile, language },
+        };
+      });
+    },
+    []
+  );
+
+  const restoreBackupState = useCallback(
+    (rawRestored: SystemState) => {
+      const normalized = normalizeSystemState(rawRestored);
+      const today = getLocalDateKey();
+      const { nextState } = processDayRollover(normalized, today);
+      const snapshot: SystemState = {
+        ...nextState,
+        lastSavedAt: Date.now(),
+      };
+
+      setState(snapshot);
+      savePersistentItem(STORAGE_KEY, JSON.stringify(snapshot));
+
+      const lang = snapshot.profile.language;
+      const t = getTranslations(lang);
+
+      if (isNativeNotificationPlatform()) {
+        const stealthActive =
+          snapshot.activeEffects.stealthUntil !== null &&
+          snapshot.activeEffects.stealthUntil > Date.now();
+        const effective = stealthActive
+          ? snapshot.profile.reminders.map((r) => ({ ...r, enabled: false }))
+          : snapshot.profile.reminders;
+        syncNativeDailyReminders(effective, lang);
+      }
+
+      pushAlert({
+        tone: 'success',
+        title: t.backup.restoreSuccessTitle,
+        message: t.backup.restoreSuccessMessage(
+          snapshot.profile.level,
+          snapshot.profile.currentStreak
+        ),
+      });
+    },
+    [pushAlert]
+  );
+
   const setTopInsetPx = useCallback((topInsetPx: number) => {
     setState((prev) => ({
       ...prev,
@@ -2333,45 +2530,52 @@ export function useSystemState() {
         setPushPermission(perm);
 
         if (perm === 'granted' && !stealthActive) {
-          await syncNativeDailyReminders(nextReminders);
+          await syncNativeDailyReminders(nextReminders, state.profile.language);
         } else if (patch.enabled === true && perm === 'denied') {
+          const isBs = state.profile.language === 'bs';
           pushAlert({
             tone: 'warning',
-            title: 'Notification Permission Denied',
-            message: 'Allow notifications in Android App Settings to schedule daily reminders.',
+            title: isBs ? 'Dozvola za Obavijesti Odbijena' : 'Notification Permission Denied',
+            message: isBs
+              ? 'Dozvoli obavijesti za Solo System u Postavkama mobitela.'
+              : 'Allow notifications in Android App Settings to schedule daily reminders.',
           });
         }
       }
     },
-    [pushAlert, state.activeEffects.stealthUntil, state.profile.reminders]
+    [pushAlert, state.activeEffects.stealthUntil, state.profile.language, state.profile.reminders]
   );
 
   const previewReminder = useCallback(
     async (id: ReminderSchedule['id']) => {
+      const lang = state.profile.language;
+      const isBs = lang === 'bs';
+      const t = getTranslations(lang);
       const slots = Object.values(state.dailyQuest.slots);
       const remaining = slots.filter((s) => s.completedValue < s.targetValue).length;
       const countdown = getCountdownToMidnight();
 
-      let title = 'System Alert';
+      let title = t.system.reminderLabels[id];
       let message = '';
       let tone: SystemAlert['tone'] = 'info';
 
       if (id === 'morning') {
-        title = 'Morning Briefing';
-        message = 'System Alert: New Daily Quest issued.';
+        message = t.nativeNotifications.morning.body;
       } else if (id === 'midday') {
-        title = 'Midday Check-in';
         message =
           remaining === 0
-            ? 'Progress check: All 4 exercises complete. Ready to claim.'
-            : `Progress check: ${remaining}/4 exercises remaining.`;
+            ? t.system.reminderBodies.middayAllDone
+            : t.system.reminderBodies.middayRemaining(remaining);
       } else {
-        title = 'Evening Warning';
         tone = remaining > 0 ? 'warning' : 'info';
         message =
           remaining === 0
-            ? 'Daily Quest secured ahead of midnight expiration.'
-            : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
+            ? isBs
+              ? 'Dnevni Quest je siguran prije ponoćnog reseta.'
+              : 'Daily Quest secured ahead of midnight expiration.'
+            : isBs
+              ? `Upozorenje: još ${countdown.hoursRemainingDecimal}h do isteka Dnevnog Questa.`
+              : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
       }
 
       if (isNativeNotificationPlatform()) {
@@ -2389,15 +2593,18 @@ export function useSystemState() {
           });
           pushAlert({
             tone,
-            title: `${title} Scheduled`,
-            message:
-              'Native push test scheduled for 3.5 seconds from now. You can minimize or lock the screen.',
+            title: isBs ? `${title} Zakazan` : `${title} Scheduled`,
+            message: isBs
+              ? 'Testna push obavijest stiže za 3.5 sekunde. Možeš zaključati ekran.'
+              : 'Native push test scheduled for 3.5 seconds from now. You can minimize or lock the screen.',
           });
         } else {
           pushAlert({
             tone: 'warning',
-            title: 'Notification Permission Denied',
-            message: 'Grant notification permission in Android settings to test native push alerts.',
+            title: isBs ? 'Dozvola za Obavijesti Odbijena' : 'Notification Permission Denied',
+            message: isBs
+              ? 'Odobri obavijesti u postavkama mobitela za testiranje.'
+              : 'Grant notification permission in Android settings to test native push alerts.',
           });
         }
         return;
@@ -2419,7 +2626,7 @@ export function useSystemState() {
         });
       }
     },
-    [pushAlert, state.dailyQuest.slots]
+    [pushAlert, state.dailyQuest.slots, state.profile.language]
   );
 
   const toggleSimulatedEveningWarning = useCallback(() => {
@@ -2469,14 +2676,18 @@ export function useSystemState() {
       profile: {
         ...fresh.profile,
         theme: prev.profile.theme,
+        language: prev.profile.language,
       },
     }));
+    const isBs = state.profile.language === 'bs';
     pushAlert({
       tone: 'info',
-      title: 'System Reinitialized',
-      message: 'Hunter profile reset to Level 1 baseline.',
+      title: isBs ? 'Sistem Resetovan' : 'System Reinitialized',
+      message: isBs
+        ? 'Profil lovca je vraćen na Nivo 1.'
+        : 'Hunter profile reset to Level 1 baseline.',
     });
-  }, [pushAlert]);
+  }, [pushAlert, state.profile.language]);
 
   return {
     state,
@@ -2517,6 +2728,8 @@ export function useSystemState() {
     setPreferPlankOverRun,
     setDifficulty,
     setTheme,
+    setLanguage,
+    restoreBackupState,
     setTopInsetPx,
     updateHunterName,
     toggleFriend,

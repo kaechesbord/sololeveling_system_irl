@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { ReminderSchedule } from '@/src/types/system';
+import { Language, ReminderSchedule } from '@/src/types/system';
+import { getTranslations } from '@/src/i18n/translations';
 
 export type PushPermissionState = NotificationPermission | 'unsupported';
 
@@ -124,30 +125,20 @@ export async function requestPushPermission(): Promise<PushPermissionState> {
   }
 }
 
-function getNativeReminderCopy(id: ReminderSchedule['id']): {
+function getNativeReminderCopy(
+  id: ReminderSchedule['id'],
+  language: Language = 'en'
+): {
   title: string;
   body: string;
 } {
-  if (id === 'morning') {
-    return {
-      title: 'System Alert: Daily Quest Issued',
-      body: 'New strength training objectives are live. Complete all 4 slots before 00:00.',
-    };
-  }
-  if (id === 'midday') {
-    return {
-      title: 'System Check-in: Midday Status',
-      body: 'Log your reps or steps now to stay on pace for your Daily Clear bonus.',
-    };
-  }
-  return {
-    title: 'System Warning: Quest Expiration',
-    body: 'Daily Quest expires at midnight. Finish remaining exercises to avoid the Penalty Zone.',
-  };
+  const t = getTranslations(language);
+  return t.nativeNotifications[id];
 }
 
 export async function syncNativeDailyReminders(
-  reminders: ReminderSchedule[]
+  reminders: ReminderSchedule[],
+  language: Language = 'en'
 ): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
 
@@ -170,7 +161,7 @@ export async function syncNativeDailyReminders(
         const minute = Number(minuteStr);
         if (!Number.isFinite(hour) || !Number.isFinite(minute)) return null;
 
-        const copy = getNativeReminderCopy(reminder.id);
+        const copy = getNativeReminderCopy(reminder.id, language);
         return {
           id: REMINDER_NOTIFICATION_IDS[reminder.id],
           title: copy.title,

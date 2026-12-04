@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { ExerciseSlot, ExerciseVariantId, SystemState } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
+import { getTranslations } from '@/src/i18n/translations';
 import {
   getCountdownToMidnight,
   getDailyClearBonusXp,
@@ -40,6 +41,7 @@ import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 import { JumpRopeCard } from '@/src/components/ui/JumpRopeCard';
 import { RestTimerCard } from '@/src/components/ui/RestTimerCard';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface QuestScreenProps {
   state: SystemState;
@@ -151,6 +153,8 @@ export function QuestScreen({
     simulatedEveningWarning,
   } = state;
 
+  const language = profile.language;
+  const t = getTranslations(language);
   const countdown = getCountdownToMidnight();
 
   const slotList = [
@@ -236,7 +240,7 @@ export function QuestScreen({
       {/* Holographic QUEST INFO Hero Window */}
       <SystemCard tone={isEveningWarning ? 'danger' : 'hero'} padding="lg">
         <SystemWindowHeader
-          title="QUEST INFO"
+          title={t.quest.headerTitle}
           tone={isEveningWarning ? 'danger' : 'accent'}
           rightSlot={
             !dailyQuest.dailyClearClaimed ? (
@@ -246,7 +250,7 @@ export function QuestScreen({
                 className="min-h-[36px] inline-flex items-center gap-1.5 px-3 rounded-[3px] border border-[rgba(var(--sys-accent-rgb),0.4)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[12px] font-semibold text-slate-800 dark:text-[var(--sys-accent-text)] hover:border-[var(--sys-accent)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
               >
                 <Shuffle size={14} strokeWidth={1.75} />
-                <span className="whitespace-nowrap">Rotate Split</span>
+                <span className="whitespace-nowrap">{t.quest.rotateSplit}</span>
               </button>
             ) : undefined
           }
@@ -265,7 +269,7 @@ export function QuestScreen({
                 {completedCount}/4
               </span>
               <span className="text-[10px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] mt-1">
-                GOAL
+                {t.quest.goalLabel}
               </span>
             </ProgressRing>
 
@@ -274,36 +278,34 @@ export function QuestScreen({
                 {dailyQuest.dailyClearClaimed ? (
                   <span className="inline-flex items-center gap-1.5 text-[var(--sys-accent-text)]">
                     <CheckCircle2 size={15} strokeWidth={1.75} />
-                    <span>Daily Quest: Cleared</span>
+                    <span>{t.quest.clearedTag}</span>
                   </span>
                 ) : restPassActiveToday ? (
                   <span className="inline-flex items-center gap-1.5 text-[var(--sys-accent-text)]">
                     <HeartPulse size={15} strokeWidth={1.75} />
-                    <span>Rest Pass Active</span>
+                    <span>{t.quest.restPassTag}</span>
                   </span>
                 ) : isEveningWarning ? (
                   <span className="inline-flex items-center gap-1.5 text-[#EF4444]">
                     <AlertTriangle size={15} strokeWidth={1.75} />
-                    <span>Warning: Incomplete Quest</span>
+                    <span>{t.quest.warningIncompleteTag}</span>
                   </span>
                 ) : (
-                  <span className="text-[var(--sys-accent-text)]">
-                    [Daily Quest: Strength Training has arrived.]
-                  </span>
+                  <span className="text-[var(--sys-accent-text)]">{t.quest.arrivedTag}</span>
                 )}
                 <span aria-hidden="true" className="text-slate-400">
                   ·
                 </span>
-                <span className="text-slate-500 dark:text-slate-400 capitalize">
-                  {profile.difficulty}
+                <span className="text-slate-500 dark:text-slate-400">
+                  {t.system.difficulties[profile.difficulty]}
                 </span>
               </div>
 
               <h1 className="text-[22px] sm:text-[24px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow mt-0.5">
-                Full-Body Conditioning
+                {t.quest.heroTitle}
               </h1>
               <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mt-0.5">
-                Push · Pull &amp; Posterior · Legs &amp; Core · Cardio
+                {t.quest.heroSubtitle}
               </p>
             </div>
           </div>
@@ -312,7 +314,7 @@ export function QuestScreen({
             <div className="text-left sm:text-right">
               <div className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
                 <Clock size={14} strokeWidth={1.75} />
-                <span>Midnight Reset</span>
+                <span>{t.quest.midnightReset}</span>
               </div>
               <MidnightCountdownClock isEveningWarning={isEveningWarning} />
             </div>
@@ -324,34 +326,39 @@ export function QuestScreen({
             value={profile.currentXp}
             max={xpNeeded}
             tone={isEveningWarning ? 'danger' : 'accent'}
-            labelLeft={`${rank} · Level ${profile.level}`}
+            labelLeft={`${rank} · ${t.common.levelFull} ${profile.level}`}
             labelRight={`${profile.currentXp.toLocaleString()} / ${xpNeeded.toLocaleString()} XP`}
-            ariaLabel="Hunter level XP progress"
+            ariaLabel={t.quest.xpProgressAria}
           />
           <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)] mt-2 tabular-nums">
             <span>
-              Streak: {profile.currentStreak}d ({multiplier.toFixed(2)}x XP) · Shields:{' '}
+              {t.quest.streakLabel}: {profile.currentStreak}
+              {t.common.dayShort} ({multiplier.toFixed(2)}x XP) · {t.quest.shieldsLabel}:{' '}
               {profile.fatigueShields.current}
             </span>
             <span>
-              Clear Reward: +{potentialClearXp} XP · +{potentialClearGold} Gold
+              {t.quest.clearRewardLabel}: +{potentialClearXp} XP · +{potentialClearGold}{' '}
+              {t.common.gold}
             </span>
           </div>
 
           {(xpBoostActive || stealthActive || restPassActiveToday) && (
             <div className="mt-2 text-[11px] font-semibold text-[var(--sys-accent-text)] flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span>Active Buffs:</span>
-              {xpBoostActive && <span>2x XP Boost</span>}
-              {stealthActive && <span>Stealth Mode (24h Pause)</span>}
-              {restPassActiveToday && <span>Elixir Rest Pass</span>}
+              <span>{t.quest.activeBuffsLabel}</span>
+              {xpBoostActive && <span>{t.quest.xpBoost2x}</span>}
+              {stealthActive && <span>{t.quest.stealthMode24h}</span>}
+              {restPassActiveToday && <span>{t.quest.elixirRestPass}</span>}
             </div>
           )}
 
           {!dailyQuest.dailyClearClaimed && !restPassActiveToday && (
             <div className="mt-3 pt-2.5 border-t border-slate-200/70 dark:border-[rgba(var(--sys-accent-rgb),0.15)] flex flex-wrap items-center justify-between gap-2">
               <p className="text-[11px] text-slate-500 dark:text-slate-300/80">
-                WARNING: Failure to complete may consume a Fatigue Shield or trigger{' '}
-                <span className="font-semibold text-[#DC2626] dark:text-[#F87171]">penalty</span>.
+                {t.quest.failureWarningPrefix}
+                <span className="font-semibold text-[#DC2626] dark:text-[#F87171]">
+                  {t.quest.failureWarningHighlight}
+                </span>
+                {t.quest.failureWarningSuffix}
               </p>
 
               {!dailyQuest.senseRollAttempted && !hiddenQuest && (
@@ -361,7 +368,9 @@ export function QuestScreen({
                   className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
                 >
                   <Eye size={13} strokeWidth={1.75} />
-                  <span>Sense Scan ({senseChancePct}%)</span>
+                  <span>
+                    {t.quest.senseScan} ({senseChancePct}%)
+                  </span>
                 </button>
               )}
             </div>
@@ -381,26 +390,26 @@ export function QuestScreen({
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold text-[var(--sys-accent-text)]">
-                  Milestone Quest · Level 20+
+                  {t.quest.milestoneQuestLabel}
                 </div>
                 <h2 className="text-[15px] font-bold text-slate-900 dark:text-white">
                   {jobChangeState.status === 'active'
-                    ? `Job Change Trial: Day ${jobChangeState.daysCompleted} / 4`
+                    ? t.quest.jobTrialActiveTitle(jobChangeState.daysCompleted)
                     : jobChangeState.status === 'failed'
-                      ? 'Job Change Trial Interrupted — Retry'
-                      : 'Job Change Quest Available'}
+                      ? t.quest.jobTrialFailedTitle
+                      : t.quest.jobAvailableTitle}
                 </h2>
                 <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mt-0.5 leading-relaxed">
                   {jobChangeState.status === 'active'
-                    ? 'Complete 4 consecutive days at +15% target escalation with zero misses to become Shadow Monarch (+5 Stat Points & Violet Theme).'
-                    : 'Accept a 4-day consecutive escalation (+15% daily targets) to evolve into Shadow Monarch and unlock custom presets.'}
+                    ? t.quest.jobTrialActiveDesc
+                    : t.quest.jobTrialAvailableDesc}
                 </p>
               </div>
             </div>
 
             {jobChangeState.status !== 'active' && (
               <ActionButton size="sm" variant="primary" onClick={onStartJobChange}>
-                {jobChangeState.status === 'failed' ? 'Retry Trial' : 'Accept Quest'}
+                {jobChangeState.status === 'failed' ? t.quest.retryTrial : t.quest.acceptQuest}
               </ActionButton>
             )}
           </div>
@@ -411,18 +420,21 @@ export function QuestScreen({
       {hiddenQuest && (
         <SystemCard tone="accent">
           <div className="flex items-start justify-between gap-3 mb-2.5">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[11px] font-semibold text-[var(--sys-accent-text)]">
                 <Eye size={14} strokeWidth={1.75} />
-                <span>SENSE TRIGGERED · +{hiddenQuest.xpReward} XP · +{hiddenQuest.goldReward} GOLD</span>
+                <span>
+                  {t.quest.senseTriggeredBanner(hiddenQuest.xpReward, hiddenQuest.goldReward)}
+                </span>
               </div>
               <h2 className="text-[16px] font-bold text-slate-900 dark:text-white mt-0.5">
-                {hiddenQuest.title}
+                <TappableName text={hiddenQuest.title} />
               </h2>
               <p className="text-[12px] text-slate-500 dark:text-slate-400">
                 {hiddenQuest.exerciseName}:{' '}
                 <span className="tabular-nums font-semibold text-slate-900 dark:text-white">
-                  {hiddenQuest.completedValue} / {hiddenQuest.targetValue} {hiddenQuest.unit}
+                  {hiddenQuest.completedValue} / {hiddenQuest.targetValue}{' '}
+                  {t.common.units[hiddenQuest.unit]}
                 </span>
               </p>
             </div>
@@ -434,7 +446,7 @@ export function QuestScreen({
                 <button
                   type="button"
                   onClick={onDismissHiddenQuest}
-                  aria-label="Dismiss hidden quest"
+                  aria-label={t.alerts.dismissAria}
                   className="p-1.5 rounded-[4px] text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 >
                   <X size={16} strokeWidth={1.75} />
@@ -460,15 +472,15 @@ export function QuestScreen({
                   className="flex-1 tabular-nums"
                 >
                   +{amt}
-                  {hiddenQuest.unit === 's' ? 's' : ''}
+                  {hiddenQuest.unit === 's' ? t.common.unitsShort.s : ''}
                 </ActionButton>
               ))}
             </div>
           ) : (
             <div className="mt-2.5 text-[12px] font-semibold text-[var(--sys-accent-text)]">
               {hiddenQuest.status === 'completed'
-                ? 'Sudden Quest Completed — Rewards Granted'
-                : 'Sudden Quest Expired'}
+                ? t.quest.suddenCompleted
+                : t.quest.suddenExpired}
             </div>
           )}
         </SystemCard>
@@ -484,13 +496,13 @@ export function QuestScreen({
               </div>
               <div className="min-w-0">
                 <div className="text-[11px] font-semibold text-[var(--sys-accent-text)]">
-                  Instant Dungeon · 3x XP &amp; 150 Gold
+                  {t.quest.instantDungeonBanner}
                 </div>
                 <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-                  Boss Raid Endurance Trial
+                  {t.quest.bossRaidTitle}
                 </h2>
                 <p className="text-[12px] text-slate-500 dark:text-slate-400 tabular-nums">
-                  {bossTotalDone} / {bossRaid.targetTotal} combined reps
+                  {t.quest.bossRaidCombined(bossTotalDone, bossRaid.targetTotal)}
                 </p>
               </div>
             </div>
@@ -507,7 +519,7 @@ export function QuestScreen({
               onClick={() => onLogBossRaidTask('pushups', 10)}
               className="tabular-nums px-2"
             >
-              +10 Push
+              {t.quest.bossPushBtn}
             </ActionButton>
             <ActionButton
               size="sm"
@@ -515,7 +527,7 @@ export function QuestScreen({
               onClick={() => onLogBossRaidTask('squats', 15)}
               className="tabular-nums px-2"
             >
-              +15 Squat
+              {t.quest.bossSquatBtn}
             </ActionButton>
             <ActionButton
               size="sm"
@@ -523,14 +535,14 @@ export function QuestScreen({
               onClick={() => onLogBossRaidTask('core', 10)}
               className="tabular-nums px-2"
             >
-              +10 Sit-up
+              {t.quest.bossSitupBtn}
             </ActionButton>
           </div>
 
           {bossTotalDone >= bossRaid.targetTotal && (
             <div className="mt-3">
               <ActionButton variant="primary" fullWidth onClick={onClaimBossRaid}>
-                Claim Boss Raid Rewards (+300 XP &amp; +150 Gold)
+                {t.quest.bossClaimBtn}
               </ActionButton>
             </div>
           )}
@@ -545,11 +557,9 @@ export function QuestScreen({
               <ShieldAlert size={18} strokeWidth={1.75} />
             </div>
             <div>
-              <h2 className="text-[15px] font-bold text-[#EF4444]">
-                Penalty Recovery Quest
-              </h2>
+              <h2 className="text-[15px] font-bold text-[#EF4444]">{t.quest.penaltyTitle}</h2>
               <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                Previous cycle missed without a Fatigue Shield. Complete recovery to restore full XP &amp; Gold rates.
+                {t.quest.penaltyDesc}
               </p>
             </div>
           </div>
@@ -558,10 +568,11 @@ export function QuestScreen({
             <div>
               <div className="flex items-center justify-between text-[13px] mb-1.5">
                 <span className="font-semibold text-slate-900 dark:text-white">
-                  Mobility &amp; Joint Stretch
+                  {t.quest.penaltyMobility}
                 </span>
                 <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                  {penaltyQuest.tasks.mobilityMinutes} / {penaltyQuest.tasks.mobilityTarget} min
+                  {penaltyQuest.tasks.mobilityMinutes} / {penaltyQuest.tasks.mobilityTarget}{' '}
+                  {t.quest.minUnit}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -572,7 +583,7 @@ export function QuestScreen({
                   disabled={penaltyQuest.tasks.mobilityMinutes >= penaltyQuest.tasks.mobilityTarget}
                   onClick={() => onLogPenaltyTask('mobility', 5)}
                 >
-                  +5 min
+                  +5 {t.quest.minUnit}
                 </ActionButton>
                 <ActionButton
                   size="sm"
@@ -581,7 +592,7 @@ export function QuestScreen({
                   disabled={penaltyQuest.tasks.mobilityMinutes >= penaltyQuest.tasks.mobilityTarget}
                   onClick={() => onLogPenaltyTask('mobility', 10)}
                 >
-                  +10 min
+                  +10 {t.quest.minUnit}
                 </ActionButton>
               </div>
             </div>
@@ -589,11 +600,11 @@ export function QuestScreen({
             <div>
               <div className="flex items-center justify-between text-[13px] mb-1.5">
                 <span className="font-semibold text-slate-900 dark:text-white">
-                  Recovery Walk
+                  {t.quest.penaltyWalk}
                 </span>
                 <span className="tabular-nums text-slate-500 dark:text-slate-400">
                   {penaltyQuest.tasks.walkSteps.toLocaleString()} /{' '}
-                  {penaltyQuest.tasks.walkTargetSteps.toLocaleString()} steps
+                  {penaltyQuest.tasks.walkTargetSteps.toLocaleString()} {t.quest.stepsUnit}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -604,7 +615,7 @@ export function QuestScreen({
                   disabled={penaltyQuest.tasks.walkSteps >= penaltyQuest.tasks.walkTargetSteps}
                   onClick={() => onLogPenaltyTask('walk', 500)}
                 >
-                  +500 steps
+                  +500 {t.quest.stepsUnit}
                 </ActionButton>
                 <ActionButton
                   size="sm"
@@ -613,7 +624,7 @@ export function QuestScreen({
                   disabled={penaltyQuest.tasks.walkSteps >= penaltyQuest.tasks.walkTargetSteps}
                   onClick={() => onLogPenaltyTask('walk', 1000)}
                 >
-                  +1,000 steps
+                  +1,000 {t.quest.stepsUnit}
                 </ActionButton>
               </div>
             </div>
@@ -627,10 +638,14 @@ export function QuestScreen({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="text-[15px] font-bold text-slate-900 dark:text-white">
-                All 4 Daily Objectives Complete
+                {t.quest.allCompleteTitle}
               </div>
               <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                Claim +{potentialClearXp} XP &amp; +{potentialClearGold} Gold ({multiplier.toFixed(2)}x streak).
+                {t.quest.allCompleteDesc(
+                  potentialClearXp,
+                  potentialClearGold,
+                  multiplier.toFixed(2)
+                )}
               </p>
             </div>
             <ActionButton
@@ -639,7 +654,7 @@ export function QuestScreen({
               loading={claiming}
               onClick={handleClaim}
             >
-              Claim Daily Clear
+              {t.quest.claimDailyClear}
             </ActionButton>
           </div>
         </SystemCard>
@@ -653,10 +668,13 @@ export function QuestScreen({
             </div>
             <div className="min-w-0">
               <div className="text-[15px] font-bold text-slate-900 dark:text-white">
-                Daily Quest Cleared
+                {t.quest.dailyClearedTitle}
               </div>
               <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
-                +{dailyQuest.claimedXpAmount} XP &amp; +{dailyQuest.claimedGoldAmount ?? 0} Gold awarded. Next rotation issues at 00:00.
+                {t.quest.dailyClearedDesc(
+                  dailyQuest.claimedXpAmount,
+                  dailyQuest.claimedGoldAmount ?? 0
+                )}
               </p>
             </div>
           </div>
@@ -668,14 +686,14 @@ export function QuestScreen({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[var(--sys-surface-dark)] border border-slate-300/85 dark:border-[rgba(var(--sys-accent-rgb),0.24)] flex flex-col justify-between gap-2.5">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 min-w-0">
                 <Brain size={16} strokeWidth={1.75} className="text-[var(--sys-accent)] shrink-0" />
-                <div>
+                <div className="min-w-0">
                   <div className="text-[13px] font-bold text-slate-900 dark:text-[#F0F7FF]">
-                    Discipline &amp; Recovery Check-in
+                    {t.quest.habitsTitle}
                   </div>
                   <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-                    +10 XP · +5 Gold each · INT Progress ({profile.intelProgress}/{INTEL_PROGRESS_PER_STAT})
+                    {t.quest.habitsMeta(profile.intelProgress, INTEL_PROGRESS_PER_STAT)}
                   </div>
                 </div>
               </div>
@@ -692,9 +710,9 @@ export function QuestScreen({
                     : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
                 }`}
               >
-                <Droplets size={15} strokeWidth={1.75} />
+                <Droplets size={15} strokeWidth={1.75} className="shrink-0" />
                 <span className="truncate">
-                  {dailyHabits.hydrationMet ? '2L+ Water ✓' : '2L+ Water'}
+                  {dailyHabits.hydrationMet ? `${t.quest.waterBtn} ✓` : t.quest.waterBtn}
                 </span>
               </button>
 
@@ -708,19 +726,19 @@ export function QuestScreen({
                     : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
                 }`}
               >
-                <Moon size={15} strokeWidth={1.75} />
+                <Moon size={15} strokeWidth={1.75} className="shrink-0" />
                 <span className="truncate">
-                  {dailyHabits.sleepMet ? '7h+ Sleep ✓' : '7h+ Sleep'}
+                  {dailyHabits.sleepMet ? `${t.quest.sleepBtn} ✓` : t.quest.sleepBtn}
                 </span>
               </button>
             </div>
 
             <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-              Tap once daily when completed (resets at 00:00). Every 6 check-ins grants +1 Intelligence (+3% global XP &amp; Gold per 5 INT).
+              {t.quest.habitsExplain}
             </p>
           </div>
 
-          <RestTimerCard agility={profile.stats.agility} />
+          <RestTimerCard agility={profile.stats.agility} language={language} />
         </div>
       </SystemCard>
 
@@ -738,6 +756,7 @@ export function QuestScreen({
           level={profile.level}
           difficulty={profile.difficulty}
           strength={profile.stats.strength}
+          language={language}
           icon={renderSlotIcon('push')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
@@ -758,6 +777,7 @@ export function QuestScreen({
           level={profile.level}
           difficulty={profile.difficulty}
           strength={profile.stats.strength}
+          language={language}
           icon={renderSlotIcon('pull_posterior')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
@@ -778,6 +798,7 @@ export function QuestScreen({
           level={profile.level}
           difficulty={profile.difficulty}
           strength={profile.stats.strength}
+          language={language}
           icon={renderSlotIcon('legs_core')}
           locked={dailyQuest.dailyClearClaimed}
           onLog={onLogSlot}
@@ -796,6 +817,7 @@ export function QuestScreen({
               profile.difficulty,
               { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
             )}
+            language={language}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
             onSetSlotValue={onSetSlotValue}
@@ -812,6 +834,7 @@ export function QuestScreen({
               profile.difficulty,
               { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
             )}
+            language={language}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
             onSetSlotValue={onSetSlotValue}
@@ -831,6 +854,7 @@ export function QuestScreen({
             level={profile.level}
             difficulty={profile.difficulty}
             strength={profile.stats.strength}
+            language={language}
             icon={renderSlotIcon('cardio_run')}
             locked={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}

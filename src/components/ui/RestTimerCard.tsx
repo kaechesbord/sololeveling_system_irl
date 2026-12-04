@@ -1,13 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Pause, Play, RotateCcw, Timer } from 'lucide-react';
+import { Language } from '@/src/types/system';
+import { getTranslations } from '@/src/i18n/translations';
 import { getRestTimerSeconds } from '@/src/utils/systemMath';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 
 interface RestTimerCardProps {
   agility: number;
+  language?: Language;
 }
 
-export function RestTimerCard({ agility }: RestTimerCardProps) {
+export function RestTimerCard({ agility, language = 'en' }: RestTimerCardProps) {
+  const t = getTranslations(language);
   const defaultSeconds = getRestTimerSeconds(agility, 60);
   const reductionSeconds = Math.floor(Math.max(0, agility) / 5);
 
@@ -69,10 +73,10 @@ export function RestTimerCard({ agility }: RestTimerCardProps) {
           <Timer size={16} strokeWidth={1.75} className="text-[var(--sys-accent)] shrink-0" />
           <div className="min-w-0">
             <div className="text-[13px] font-bold text-slate-900 dark:text-[#F0F7FF] truncate">
-              Rest Timer
+              {t.quest.restTimerTitle}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-              60s base − {reductionSeconds}s Agility ({defaultSeconds}s default)
+              {t.quest.restTimerMeta(reductionSeconds, defaultSeconds)}
             </div>
           </div>
         </div>
@@ -111,12 +115,12 @@ export function RestTimerCard({ agility }: RestTimerCardProps) {
           {running ? (
             <>
               <Pause size={15} strokeWidth={1.75} />
-              <span>Pause</span>
+              <span>{t.common.pause}</span>
             </>
           ) : (
             <>
               <Play size={15} strokeWidth={1.75} />
-              <span>{remaining === 0 ? 'Restart' : 'Start'}</span>
+              <span>{remaining === 0 ? t.common.restart : t.common.start}</span>
             </>
           )}
         </ActionButton>
@@ -124,7 +128,7 @@ export function RestTimerCard({ agility }: RestTimerCardProps) {
         <button
           type="button"
           onClick={handleReset}
-          aria-label="Reset rest timer"
+          aria-label={t.common.reset}
           className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
         >
           <RotateCcw size={15} strokeWidth={1.75} />
@@ -132,7 +136,7 @@ export function RestTimerCard({ agility }: RestTimerCardProps) {
       </div>
 
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-        Time rest between sets (15s–180s). Higher Agility trims −1s per 5 AGI (min 15s); vibrates at 00:00.
+        {t.quest.restTimerExplain}
       </p>
     </div>
   );

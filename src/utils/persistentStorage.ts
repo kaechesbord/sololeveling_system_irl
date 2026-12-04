@@ -8,9 +8,23 @@ interface SystemStoragePlugin {
   getItem(options: { key: string }): Promise<{ value: string | null }>;
   setItem(options: { key: string; value: string }): Promise<{ ok: boolean }>;
   removeItem(options: { key: string }): Promise<{ ok: boolean }>;
+  exportBackupFile(options: { fileName: string; content: string }): Promise<{ ok: boolean }>;
 }
 
 const SystemStorage = registerPlugin<SystemStoragePlugin>('SystemStorage');
+
+export async function exportNativeBackupFile(
+  fileName: string,
+  content: string
+): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+  try {
+    const res = await SystemStorage.exportBackupFile({ fileName, content });
+    return Boolean(res?.ok);
+  } catch {
+    return false;
+  }
+}
 
 function parseSystemState(raw: string | null): SystemState | null {
   if (!raw) return null;

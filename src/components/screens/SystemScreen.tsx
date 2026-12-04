@@ -4,6 +4,7 @@ import {
   Crown,
   Download,
   EyeOff,
+  Languages,
   Layers,
   Lock,
   Moon,
@@ -17,11 +18,12 @@ import {
 import {
   CustomThemeMode,
   DifficultyMode,
+  Language,
   ReminderSchedule,
   SystemState,
   ThemeMode,
 } from '@/src/types/system';
-import { EXERCISE_CATALOG } from '@/src/data/exercises';
+import { getTranslations } from '@/src/i18n/translations';
 import {
   isNativeNotificationPlatform,
   PushPermissionState,
@@ -32,6 +34,8 @@ import { SystemCard } from '@/src/components/ui/SystemCard';
 import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { PermissionsHelpCard } from '@/src/components/ui/PermissionsHelpCard';
+import { BackupRestoreCard } from '@/src/components/ui/BackupRestoreCard';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface SystemScreenProps {
   state: SystemState;
@@ -47,6 +51,8 @@ interface SystemScreenProps {
   onSetPreferPlankOverRun: (preferPlank: boolean) => void;
   onSetTheme: (theme: ThemeMode) => void;
   onSetCustomTheme: (customTheme: CustomThemeMode) => void;
+  onSetLanguage: (language: Language) => void;
+  onRestoreBackup: (restored: SystemState) => void;
   onSavePreset: (name: string) => void;
   onApplyPreset: (presetId: string) => void;
   onDeletePreset: (presetId: string) => void;
@@ -67,6 +73,8 @@ export function SystemScreen({
   onSetPreferPlankOverRun,
   onSetTheme,
   onSetCustomTheme,
+  onSetLanguage,
+  onRestoreBackup,
   onSavePreset,
   onApplyPreset,
   onDeletePreset,
@@ -79,6 +87,9 @@ export function SystemScreen({
   const [presetName, setPresetName] = useState('');
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const { profile, dailyQuest, activeEffects, jobChangeState, simulatedEveningWarning } = state;
+
+  const language = profile.language;
+  const t = getTranslations(language);
 
   const isMonarchUnlocked = jobChangeState.status === 'completed';
   const stealthActive =
@@ -104,14 +115,18 @@ export function SystemScreen({
     profile.difficulty
   );
 
+  const sampleCardioText = profile.preferPlankOverRun
+    ? `${sampleRunTarget}${t.common.unitsShort.s} ${t.system.cardioPlankLabel}`
+    : `${sampleRunTarget.toLocaleString()} ${t.common.units.steps}`;
+
   const getReminderCopy = (id: ReminderSchedule['id']) => {
-    if (id === 'morning') return 'System Alert: New Daily Quest issued.';
+    if (id === 'morning') return t.system.reminderBodies.morning;
     if (id === 'midday') {
       return remainingCount === 0
-        ? 'Progress check: All 4 exercises complete.'
-        : `Progress check: ${remainingCount}/4 exercises remaining.`;
+        ? t.system.reminderBodies.middayAllDone
+        : t.system.reminderBodies.middayRemaining(remainingCount);
     }
-    return 'Warning: Hours remaining before Daily Quest expiration.';
+    return t.system.reminderBodies.evening;
   };
 
   const handleSavePreset = (e: React.FormEvent) => {
@@ -123,24 +138,64 @@ export function SystemScreen({
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-      {/* Smart Reminders Scheduler */}
+      {/* Language Selector + Smart Reminders Scheduler */}
       <SystemCard tone="hero">
-        <SystemWindowHeader title="SYSTEM SETTINGS" />
+        <SystemWindowHeader title={t.system.headerTitle} />
+
+        {/* Language Toggle (EN / BS) */}
+        <div className="mb-5 pb-4 border-b border-slate-200/80 dark:border-white/[0.08]">
+          <div className="flex items-center gap-2 mb-1">
+            <Languages size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+            <h2 className="text-[16px] font-bold text-slate-900 dark:text-[#F0F7FF]">
+              {t.system.languageTitle}
+            </h2>
+          </div>
+          <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3">
+            {t.system.languageDesc}
+          </p>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => onSetLanguage('en')}
+              aria-pressed={language === 'en'}
+              className={`min-h-[42px] px-3 rounded-[4px] border text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
+                language === 'en'
+                  ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] text-white'
+                  : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              English (EN)
+            </button>
+            <button
+              type="button"
+              onClick={() => onSetLanguage('bs')}
+              aria-pressed={language === 'bs'}
+              className={`min-h-[42px] px-3 rounded-[4px] border text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
+                language === 'bs'
+                  ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] text-white'
+                  : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              Bosanski (BS)
+            </button>
+          </div>
+        </div>
 
         <div className="flex items-center gap-2 mb-1">
           <Bell size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-[#F0F7FF]">
-            System Reminders
+            {t.system.remindersTitle}
           </h2>
         </div>
         <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
-          Configure 3 daily checkpoints delivered as device push notifications.
+          {t.system.remindersDesc}
         </p>
 
         {stealthActive && (
           <div className="mb-3.5 p-3 rounded-[4px] border border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.1)] flex items-center gap-2.5 text-[12px] text-[var(--sys-accent-text)] font-semibold">
             <EyeOff size={16} strokeWidth={1.75} className="shrink-0" />
-            <span>Stealth Stone Active: Reminders &amp; penalties paused for 24h.</span>
+            <span>{t.system.stealthBanner}</span>
           </div>
         )}
 
@@ -150,111 +205,123 @@ export function SystemScreen({
             <div className="text-[12px] font-semibold text-slate-900 dark:text-white">
               {pushPermission === 'granted'
                 ? isNativeNotificationPlatform()
-                  ? 'Native Alarms Active'
-                  : 'Push Notifications Active'
+                  ? t.system.pushGrantedNative
+                  : t.system.pushGrantedWeb
                 : pushPermission === 'denied'
-                  ? 'Notifications Denied'
+                  ? t.system.pushDenied
                   : pushPermission === 'unsupported'
-                    ? 'In-App Alerts Only'
-                    : 'Device Push Notifications'}
+                    ? t.system.pushUnsupported
+                    : t.system.pushDefault}
             </div>
             <div className="text-[11px] text-slate-500 dark:text-slate-400">
               {pushPermission === 'granted'
                 ? isNativeNotificationPlatform()
-                  ? 'Repeating daily reminders fire even when app is closed'
-                  : 'Delivers to Android & desktop notification shade'
+                  ? t.system.pushDescGrantedNative
+                  : t.system.pushDescGrantedWeb
                 : pushPermission === 'denied'
                   ? isNativeNotificationPlatform()
-                    ? 'Allow notifications in Android App Settings'
-                    : 'Allow notifications in browser site settings'
-                  : 'Enable OS push alerts for scheduled check-ins'}
+                    ? t.system.pushDescDeniedNative
+                    : t.system.pushDescDeniedWeb
+                  : t.system.pushDescDefault}
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             {pushPermission !== 'granted' && pushPermission !== 'unsupported' && (
               <ActionButton size="sm" variant="primary" onClick={onEnablePush}>
-                Enable Push
+                {t.system.enablePushBtn}
               </ActionButton>
             )}
             {!isNativeNotificationPlatform() && isInstallable && !isInstalled && (
               <ActionButton size="sm" variant="secondary" onClick={install}>
                 <Download size={15} strokeWidth={1.75} />
-                <span>Install App</span>
+                <span>{t.system.installAppBtn}</span>
               </ActionButton>
             )}
           </div>
         </div>
 
         <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06]">
-          {profile.reminders.map((reminder) => (
-            <div key={reminder.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
-                    {reminder.label}
+          {profile.reminders.map((reminder) => {
+            const label = t.system.reminderLabels[reminder.id] ?? reminder.label;
+            return (
+              <div key={reminder.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                      {label}
+                    </div>
+                    <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                      <TappableName text={getReminderCopy(reminder.id)} />
+                    </div>
                   </div>
-                  <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate">
-                    {getReminderCopy(reminder.id)}
-                  </div>
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={reminder.enabled}
+                    aria-label={label}
+                    onClick={() =>
+                      onUpdateReminder(reminder.id, { enabled: !reminder.enabled })
+                    }
+                    className={`w-11 h-6 rounded-lg border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
+                      reminder.enabled
+                        ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] justify-end'
+                        : 'bg-slate-200 dark:bg-[#0B101B] border-slate-300 dark:border-white/[0.08] justify-start'
+                    }`}
+                  >
+                    <span className="w-4 h-4 rounded-md bg-white block" />
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={reminder.enabled}
-                  aria-label={`Toggle ${reminder.label}`}
-                  onClick={() =>
-                    onUpdateReminder(reminder.id, { enabled: !reminder.enabled })
-                  }
-                  className={`w-11 h-6 rounded-lg border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
-                    reminder.enabled
-                      ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] justify-end'
-                      : 'bg-slate-200 dark:bg-[#0B101B] border-slate-300 dark:border-white/[0.08] justify-start'
-                  }`}
-                >
-                  <span className="w-4 h-4 rounded-md bg-white block" />
-                </button>
+                <div className="flex items-center justify-between gap-2">
+                  <input
+                    type="time"
+                    value={reminder.time}
+                    disabled={!reminder.enabled}
+                    onChange={(e) =>
+                      onUpdateReminder(reminder.id, { time: e.target.value })
+                    }
+                    aria-label={`${label} time`}
+                    className="min-h-[38px] px-2.5 rounded-[4px] border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] font-medium tabular-nums text-slate-900 dark:text-white disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+                  />
+                  <ActionButton
+                    size="sm"
+                    variant="secondary"
+                    disabled={!reminder.enabled}
+                    onClick={() => onPreviewReminder(reminder.id)}
+                  >
+                    {t.system.sendPushTestBtn}
+                  </ActionButton>
+                </div>
               </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <input
-                  type="time"
-                  value={reminder.time}
-                  disabled={!reminder.enabled}
-                  onChange={(e) =>
-                    onUpdateReminder(reminder.id, { time: e.target.value })
-                  }
-                  aria-label={`${reminder.label} time`}
-                  className="min-h-[38px] px-2.5 rounded-[4px] border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] font-medium tabular-nums text-slate-900 dark:text-white disabled:opacity-45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
-                />
-                <ActionButton
-                  size="sm"
-                  variant="secondary"
-                  disabled={!reminder.enabled}
-                  onClick={() => onPreviewReminder(reminder.id)}
-                >
-                  Send Push Test
-                </ActionButton>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </SystemCard>
+
+      {/* Progress Backup (Export / Import) */}
+      <BackupRestoreCard
+        state={state}
+        language={language}
+        onRestoreBackup={onRestoreBackup}
+      />
 
       {/* Difficulty & Exercise Calibration */}
       <SystemCard>
         <div className="flex items-center gap-2 mb-1">
           <Sliders size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-            Quest Calibration
+            {t.system.calibrationTitle}
           </h2>
         </div>
         <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-4 tabular-nums">
-          Lv. {profile.level} baseline: {samplePushTarget} push-ups · {samplePullTarget} floor pulls ·{' '}
-          {profile.preferPlankOverRun
-            ? `${sampleRunTarget}s plank`
-            : `${sampleRunTarget.toLocaleString()} steps`}
+          {t.system.calibrationSample(
+            profile.level,
+            samplePushTarget,
+            samplePullTarget,
+            sampleCardioText
+          )}
         </p>
 
         <div className="grid grid-cols-3 gap-2 mb-4">
@@ -263,13 +330,13 @@ export function SystemScreen({
               key={mode}
               type="button"
               onClick={() => onSetDifficulty(mode)}
-              className={`min-h-[42px] px-2 rounded-[4px] border text-[13px] font-semibold capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
+              className={`min-h-[42px] px-2 rounded-[4px] border text-[13px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
                 profile.difficulty === mode
                   ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] text-white'
                   : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {mode}
+              {t.system.difficulties[mode]}
             </button>
           ))}
         </div>
@@ -278,17 +345,17 @@ export function SystemScreen({
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                Knee Push-ups Default
+                {t.system.kneePushupsTitle}
               </div>
               <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                Accessible upper-body push scaling
+                {t.system.kneePushupsDesc}
               </div>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={profile.useKneePushups}
-              aria-label="Toggle Knee Push-ups scaling"
+              aria-label={t.system.kneePushupsTitle}
               onClick={onToggleKneePushups}
               className={`w-11 h-6 rounded-lg border transition-colors flex items-center px-0.5 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
                 profile.useKneePushups
@@ -303,13 +370,13 @@ export function SystemScreen({
           <div className="flex items-center justify-between gap-3">
             <div>
               <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                Cardio Slot Default
+                {t.system.cardioDefaultTitle}
               </div>
               <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                Running pedometer or static Plank hold
+                {t.system.cardioDefaultDesc}
               </div>
             </div>
-            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08]">
+            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08] shrink-0">
               <button
                 type="button"
                 onClick={() => onSetPreferPlankOverRun(false)}
@@ -319,7 +386,7 @@ export function SystemScreen({
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Running
+                {t.system.cardioRunLabel}
               </button>
               <button
                 type="button"
@@ -330,7 +397,7 @@ export function SystemScreen({
                     : 'text-slate-500 dark:text-slate-400'
                 }`}
               >
-                Plank
+                {t.system.cardioPlankLabel}
               </button>
             </div>
           </div>
@@ -341,10 +408,10 @@ export function SystemScreen({
       <SystemCard>
         <div className="mb-3.5">
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-            Display Theme
+            {t.system.displayThemeTitle}
           </h2>
           <p className="text-[12px] text-slate-500 dark:text-slate-400">
-            Obsidian Dark or Crisp Light interface &amp; System Aura
+            {t.system.displayThemeDesc}
           </p>
         </div>
 
@@ -359,7 +426,7 @@ export function SystemScreen({
             }`}
           >
             <Moon size={17} strokeWidth={1.75} />
-            <span>Obsidian Dark</span>
+            <span>{t.system.obsidianDark}</span>
           </button>
 
           <button
@@ -372,7 +439,7 @@ export function SystemScreen({
             }`}
           >
             <Sun size={17} strokeWidth={1.75} />
-            <span>Crisp Light</span>
+            <span>{t.system.crispLight}</span>
           </button>
         </div>
 
@@ -382,12 +449,10 @@ export function SystemScreen({
             <div>
               <div className="text-[13px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
                 <Crown size={14} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
-                <span>System Aura Palette</span>
+                <span>{t.system.auraPaletteTitle}</span>
               </div>
               <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                {isMonarchUnlocked
-                  ? 'Switch between System Blue and Shadow Monarch Violet'
-                  : 'Complete the Level 20 Job Change Quest to unlock Violet/Obsidian'}
+                {isMonarchUnlocked ? t.system.auraUnlockedDesc : t.system.auraLockedDesc}
               </div>
             </div>
           </div>
@@ -402,7 +467,7 @@ export function SystemScreen({
                   : 'bg-slate-50 dark:bg-[#0B101B] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300'
               }`}
             >
-              System Blue
+              {t.system.systemBlue}
             </button>
             <button
               type="button"
@@ -417,7 +482,7 @@ export function SystemScreen({
               }`}
             >
               {!isMonarchUnlocked && <Lock size={13} strokeWidth={1.75} />}
-              <span>Shadow Monarch</span>
+              <span>{t.system.shadowMonarch}</span>
             </button>
           </div>
         </div>
@@ -426,16 +491,16 @@ export function SystemScreen({
           <div className="flex items-center justify-between gap-2 mb-2">
             <div>
               <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
-                Mobile Header Clearance
+                {t.system.headerClearanceTitle}
               </div>
               <div className="text-[12px] text-slate-500 dark:text-slate-400">
-                Extra top offset if phone status bar overlaps header
+                {t.system.headerClearanceDesc}
               </div>
             </div>
           </div>
           <div className="grid grid-cols-4 gap-1.5">
             {[
-              { label: 'Auto', px: 0 },
+              { label: t.system.autoLabel, px: 0 },
               { label: '+24px', px: 24 },
               { label: '+36px', px: 36 },
               { label: '+48px', px: 48 },
@@ -463,7 +528,7 @@ export function SystemScreen({
           <div className="flex items-center gap-2">
             <Layers size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
             <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-              Custom Workout Presets
+              {t.system.presetsTitle}
             </h2>
           </div>
           {!isMonarchUnlocked && (
@@ -471,9 +536,7 @@ export function SystemScreen({
           )}
         </div>
         <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
-          {isMonarchUnlocked
-            ? 'Save your active 4-slot exercise split as a custom preset and switch anytime.'
-            : 'Complete the Level 20 Job Change Quest to unlock custom workout presets.'}
+          {isMonarchUnlocked ? t.system.presetsUnlockedDesc : t.system.presetsLockedDesc}
         </p>
 
         {isMonarchUnlocked && (
@@ -484,18 +547,18 @@ export function SystemScreen({
                 value={presetName}
                 onChange={(e) => setPresetName(e.target.value)}
                 maxLength={24}
-                placeholder="Preset name (e.g. Push Focus)"
+                placeholder={t.system.presetPlaceholder}
                 className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[#040B1A] text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
               />
               <ActionButton type="submit" size="sm" variant="primary" disabled={!presetName.trim()}>
                 <Plus size={15} strokeWidth={1.75} />
-                <span>Save Current</span>
+                <span>{t.system.saveCurrentBtn}</span>
               </ActionButton>
             </form>
 
             {profile.customPresets.length === 0 ? (
               <div className="p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/75 border border-slate-200 dark:border-white/[0.06] text-[12px] text-slate-500 dark:text-slate-400">
-                Swap exercises on the Quest tab to build your ideal split, then save it here.
+                {t.system.presetsEmpty}
               </div>
             ) : (
               <div className="divide-y divide-slate-200/80 dark:divide-white/[0.06]">
@@ -504,14 +567,16 @@ export function SystemScreen({
                     key={preset.id}
                     className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
                   >
-                    <div className="min-w-0">
-                      <div className="text-[13px] font-semibold text-slate-900 dark:text-white truncate">
-                        {preset.name}
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[13px] font-semibold text-slate-900 dark:text-white">
+                        <TappableName text={preset.name} />
                       </div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                        {EXERCISE_CATALOG[preset.variants.push]?.name} ·{' '}
-                        {EXERCISE_CATALOG[preset.variants.pull_posterior]?.name} ·{' '}
-                        {EXERCISE_CATALOG[preset.variants.legs_core]?.name}
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <TappableName
+                          text={`${t.exercises[preset.variants.push]?.name ?? ''} · ${
+                            t.exercises[preset.variants.pull_posterior]?.name ?? ''
+                          } · ${t.exercises[preset.variants.legs_core]?.name ?? ''}`}
+                        />
                       </div>
                     </div>
 
@@ -522,12 +587,12 @@ export function SystemScreen({
                         disabled={dailyQuest.dailyClearClaimed}
                         onClick={() => onApplyPreset(preset.id)}
                       >
-                        Apply
+                        {t.common.apply}
                       </ActionButton>
                       <button
                         type="button"
                         onClick={() => onDeletePreset(preset.id)}
-                        aria-label={`Delete ${preset.name}`}
+                        aria-label={preset.name}
                         className="min-h-[38px] min-w-[38px] inline-flex items-center justify-center rounded-[4px] text-slate-400 hover:text-[#EF4444]"
                       >
                         <Trash2 size={15} strokeWidth={1.75} />
@@ -546,11 +611,11 @@ export function SystemScreen({
         <div className="flex items-center gap-2 mb-1">
           <TerminalSquare size={18} strokeWidth={1.75} className="text-slate-400" />
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-            Cycle Verification &amp; Data
+            {t.system.verificationTitle}
           </h2>
         </div>
         <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
-          Test evening warnings, midnight rollovers, and Penalty Recovery immediately.
+          {t.system.verificationDesc}
         </p>
 
         <div className="space-y-2">
@@ -561,8 +626,8 @@ export function SystemScreen({
             onClick={onToggleEveningWarning}
           >
             {simulatedEveningWarning
-              ? 'Disable Evening Warning Preview'
-              : 'Preview Evening Warning State'}
+              ? t.system.disableEveningPreview
+              : t.system.enableEveningPreview}
           </ActionButton>
 
           <div className="grid grid-cols-2 gap-2">
@@ -571,14 +636,14 @@ export function SystemScreen({
               variant="secondary"
               onClick={() => onSimulateRollover('cleared')}
             >
-              Next Day (Cleared)
+              {t.system.nextDayCleared}
             </ActionButton>
             <ActionButton
               size="sm"
               variant="secondary"
               onClick={() => onSimulateRollover('missed')}
             >
-              Next Day (Missed)
+              {t.system.nextDayMissed}
             </ActionButton>
           </div>
 
@@ -594,14 +659,14 @@ export function SystemScreen({
                     setConfirmReset(false);
                   }}
                 >
-                  Confirm Reset to Level 1
+                  {t.system.confirmResetBtn}
                 </ActionButton>
                 <ActionButton
                   size="sm"
                   variant="secondary"
                   onClick={() => setConfirmReset(false)}
                 >
-                  Cancel
+                  {t.common.cancel}
                 </ActionButton>
               </div>
             ) : (
@@ -612,7 +677,7 @@ export function SystemScreen({
                 onClick={() => setConfirmReset(true)}
               >
                 <RotateCcw size={16} strokeWidth={1.75} />
-                <span>Reset Hunter Profile</span>
+                <span>{t.system.resetProfileBtn}</span>
               </ActionButton>
             )}
           </div>
@@ -622,6 +687,7 @@ export function SystemScreen({
       {/* Step-by-Step Phone & OS Permissions Help Tool */}
       <PermissionsHelpCard
         pushPermission={pushPermission}
+        language={language}
         onEnablePush={onEnablePush}
       />
     </div>

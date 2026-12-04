@@ -42,6 +42,7 @@ export type StatKey = 'strength' | 'agility' | 'vitality' | 'sense' | 'intellige
 
 export type ThemeMode = 'dark' | 'light';
 export type CustomThemeMode = 'system_blue' | 'shadow_monarch';
+export type Language = 'en' | 'bs';
 
 export type TabId = 'quest' | 'status' | 'shop' | 'rankings' | 'system';
 
@@ -229,6 +230,7 @@ export interface HunterProfile {
   preferPlankOverRun: boolean;
   theme: ThemeMode;
   customTheme: CustomThemeMode;
+  language: Language;
   topInsetPx: number;
   highscores: Highscores;
   reminders: ReminderSchedule[];

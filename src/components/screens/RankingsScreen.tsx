@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Search, Trophy, UserCheck, UserPlus } from 'lucide-react';
 import { HunterRank, SystemState } from '@/src/types/system';
 import { buildSortedLeaderboard } from '@/src/data/mockHunters';
+import { getTranslations } from '@/src/i18n/translations';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface RankingsScreenProps {
   state: SystemState;
@@ -24,6 +26,8 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
   const [scope, setScope] = useState<'global' | 'friends'>('global');
   const [rankFilter, setRankFilter] = useState<'All' | HunterRank>('All');
   const [query, setQuery] = useState('');
+
+  const t = getTranslations(state.profile.language);
 
   const { entries, userPosition, percentile } = useMemo(
     () => buildSortedLeaderboard(state.profile),
@@ -49,7 +53,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
   return (
     <div className="space-y-4">
       <SystemCard tone="hero">
-        <SystemWindowHeader title="ASSOCIATION RANKINGS" />
+        <SystemWindowHeader title={t.rankings.headerTitle} />
 
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -58,20 +62,21 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
             </div>
             <div className="min-w-0">
               <div className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
-                Hunter Association Standing
+                {t.rankings.standingLabel}
               </div>
               <div className="text-[20px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow">
-                Rank #{userPosition} of {entries.length}
+                {t.rankings.rankOf(userPosition, entries.length)}
               </div>
             </div>
           </div>
 
           <div className="text-right shrink-0 tabular-nums">
             <div className="text-[15px] font-bold text-[var(--sys-accent-text)]">
-              Top {Math.max(1, 100 - percentile)}%
+              {t.rankings.topPct(Math.max(1, 100 - percentile))}
             </div>
             <div className="text-[12px] text-slate-500 dark:text-slate-400">
-              Lv. {state.profile.level} · {state.profile.currentStreak}d streak
+              {t.common.levelShort} {state.profile.level} · {state.profile.currentStreak}
+              {t.common.dayShort}
             </div>
           </div>
         </div>
@@ -80,7 +85,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
       <SystemCard>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-            Association Rankings
+            {t.nav.titles.rankings}
           </h2>
 
           <div className="inline-flex items-center p-0.5 rounded-[4px] bg-slate-100 dark:bg-[#0B101B] border border-slate-200 dark:border-white/[0.08]">
@@ -93,7 +98,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              Global
+              {t.rankings.globalTab}
             </button>
             <button
               type="button"
@@ -104,7 +109,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              Friends
+              {t.rankings.friendsTab}
             </button>
           </div>
         </div>
@@ -120,8 +125,8 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search hunter or guild"
-              aria-label="Search hunter or guild"
+              placeholder={t.rankings.searchPlaceholder}
+              aria-label={t.rankings.searchPlaceholder}
               className="w-full min-h-[40px] pl-9 pr-3 rounded-[4px] border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] text-[13px] text-slate-900 dark:text-white placeholder:text-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
             />
           </div>
@@ -138,27 +143,27 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                     : 'border-slate-200 dark:border-white/[0.08] bg-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {tier}
+                {tier === 'All' ? t.rankings.allFilter : tier}
               </button>
             ))}
           </div>
         </div>
 
         <div className="grid grid-cols-[32px_1fr_66px_58px_36px] gap-2 pb-2.5 border-b border-slate-200 dark:border-white/[0.06] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-          <span>#</span>
-          <span>Hunter</span>
-          <span className="text-right">Tier</span>
-          <span className="text-right">Streak</span>
-          <span className="sr-only">Friend</span>
+          <span>{t.rankings.colRank}</span>
+          <span>{t.rankings.colHunter}</span>
+          <span className="text-right">{t.rankings.colTier}</span>
+          <span className="text-right">{t.rankings.colStreak}</span>
+          <span className="sr-only">{t.rankings.friendsTab}</span>
         </div>
 
         {filtered.length === 0 ? (
           <div className="py-12 text-center">
             <p className="text-[14px] font-semibold text-slate-900 dark:text-white">
-              No matching hunters found
+              {t.rankings.emptyTitle}
             </p>
             <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1">
-              Clear your search filter or add hunters from the Global tab.
+              {t.rankings.emptyDesc}
             </p>
           </div>
         ) : (
@@ -179,14 +184,19 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                   </span>
 
                   <div className="min-w-0">
-                    <div className="text-[14px] font-semibold text-slate-900 dark:text-white truncate">
-                      {entry.name}
-                      {entry.isCurrentUser && (
-                        <span className="text-[var(--sys-accent-text)] font-medium ml-1.5">(You)</span>
-                      )}
+                    <div className="text-[14px] font-semibold text-slate-900 dark:text-white">
+                      <TappableName
+                        text={
+                          entry.isCurrentUser
+                            ? `${entry.name} ${t.rankings.youBadge}`
+                            : entry.name
+                        }
+                      />
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate tabular-nums">
-                      Lv. {entry.level} · {entry.division} · {entry.totalVolume.toLocaleString()} reps
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                      <TappableName
+                        text={`${t.common.levelShort} ${entry.level} · ${entry.division} · ${entry.totalVolume.toLocaleString()} ${t.common.units.reps}`}
+                      />
                     </div>
                   </div>
 
@@ -197,7 +207,8 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                   </div>
 
                   <div className="text-right text-[13px] font-semibold tabular-nums text-slate-900 dark:text-white">
-                    {entry.currentStreak}d
+                    {entry.currentStreak}
+                    {t.common.dayShort}
                   </div>
 
                   <div className="flex justify-end">
@@ -205,11 +216,7 @@ export function RankingsScreen({ state, onToggleFriend }: RankingsScreenProps) {
                       <button
                         type="button"
                         onClick={() => onToggleFriend(entry.id)}
-                        aria-label={
-                          entry.isFriend
-                            ? `Remove ${entry.name} from friends`
-                            : `Add ${entry.name} to friends`
-                        }
+                        aria-label={entry.name}
                         className={`w-8 h-8 rounded-[4px] inline-flex items-center justify-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
                           entry.isFriend
                             ? 'text-[var(--sys-accent-text)] hover:bg-[rgba(var(--sys-accent-rgb),0.1)]'

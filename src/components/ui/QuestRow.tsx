@@ -13,13 +13,16 @@ import {
   ExerciseCatalogItem,
   ExerciseSlot,
   ExerciseVariantId,
+  Language,
   SlotProgress,
 } from '@/src/types/system';
-import { getVariantsForSlot, SLOT_METADATA } from '@/src/data/exercises';
+import { getVariantsForSlot } from '@/src/data/exercises';
+import { getTranslations } from '@/src/i18n/translations';
 import { isTier2Unlocked } from '@/src/utils/systemMath';
 import { StatBar } from '@/src/components/ui/StatBar';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { SystemCard } from '@/src/components/ui/SystemCard';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface QuestRowProps {
   slotProgress: SlotProgress;
@@ -28,6 +31,7 @@ interface QuestRowProps {
   level: number;
   difficulty: DifficultyMode;
   strength: number;
+  language?: Language;
   icon: React.ReactNode;
   locked?: boolean;
   onLog: (slot: ExerciseSlot, delta: number) => void;
@@ -43,6 +47,7 @@ export function QuestRow({
   level,
   difficulty,
   strength,
+  language = 'en',
   icon,
   locked = false,
   onLog,
@@ -50,6 +55,7 @@ export function QuestRow({
   onUpdateTarget,
   onSwapVariant,
 }: QuestRowProps) {
+  const t = getTranslations(language);
   const [customOpen, setCustomOpen] = useState(false);
   const [swapOpen, setSwapOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
@@ -68,7 +74,14 @@ export function QuestRow({
   const isComplete = slotProgress.completedValue >= slotProgress.targetValue;
   const isCustomTarget = slotProgress.targetValue !== defaultTargetValue;
   const variants = getVariantsForSlot(slotProgress.slot);
-  const slotMeta = SLOT_METADATA[slotProgress.slot];
+  const slotText = t.slots[slotProgress.slot];
+  const exText = t.exercises[slotProgress.variantId] ?? {
+    name: catalogItem.name,
+    muscleGroup: catalogItem.muscleGroup,
+    cue: catalogItem.cue,
+  };
+  const unitLabel = t.common.units[catalogItem.unit];
+  const unitShort = t.common.unitsShort[catalogItem.unit];
 
   const smallStep = catalogItem.unit === 's' ? 5 : 1;
   const largeStep = catalogItem.unit === 's' ? 15 : 5;
@@ -104,27 +117,27 @@ export function QuestRow({
             onClick={() => onSwapVariant(slotProgress.slot, 'running')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            Running
+            {t.quest.cardioModes.running}
           </button>
           <button
             type="button"
             onClick={() => onSwapVariant(slotProgress.slot, 'jump_rope')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
-            Jump Rope
+            {t.quest.cardioModes.jump_rope}
           </button>
           <button
             type="button"
             aria-current="true"
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold bg-[var(--sys-accent-strong)] text-white whitespace-nowrap"
           >
-            Plank
+            {t.quest.cardioModes.plank}
           </button>
         </div>
       )}
 
       <div className="flex items-start justify-between gap-3 mb-2.5">
-        <div className="flex items-start gap-3 min-w-0">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
           <div
             className={`mt-0.5 w-10 h-10 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors duration-150 ${
               isComplete
@@ -135,20 +148,24 @@ export function QuestRow({
             {isComplete ? <Check size={18} strokeWidth={2} /> : icon}
           </div>
 
-          <div className="min-w-0">
-            <div className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] truncate">
-              {slotMeta.label} · {catalogItem.muscleGroup}
-            </div>
-            <h3 className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF] truncate mt-0.5">
-              {catalogItem.name}
+          <div className="min-w-0 flex-1">
+            <TappableName
+              text={`${slotText.label} · ${exText.muscleGroup}`}
+              className="text-[11px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]"
+            />
+            <h3 className="mt-0.5 min-w-0">
+              <TappableName
+                text={exText.name}
+                className="text-[16px] font-bold tracking-tight text-slate-900 dark:text-[#F0F7FF]"
+              />
             </h3>
             {(catalogItem.tier === 2 || slotProgress.manaReduced) && (
               <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold text-[var(--sys-accent-text)] mt-0.5">
-                {catalogItem.tier === 2 && <span>Tier 2 (+25% XP)</span>}
+                {catalogItem.tier === 2 && <span>{t.quest.tier2Badge}</span>}
                 {catalogItem.tier === 2 && slotProgress.manaReduced && (
                   <span aria-hidden="true">·</span>
                 )}
-                {slotProgress.manaReduced && <span>Mana Potion (-25% Target)</span>}
+                {slotProgress.manaReduced && <span>{t.quest.manaPotionBadge}</span>}
               </div>
             )}
           </div>
@@ -159,7 +176,7 @@ export function QuestRow({
             <div className="font-mono-tabular text-[14px] sm:text-[15px] font-bold text-slate-900 dark:text-[#F0F7FF]">
               <span>[{slotProgress.completedValue.toLocaleString()}</span>
               <span className="text-slate-400 dark:text-[var(--sys-accent-muted)] font-medium">
-                /{slotProgress.targetValue.toLocaleString()} {catalogItem.unit}]
+                /{slotProgress.targetValue.toLocaleString()} {unitShort}]
               </span>
             </div>
             <span
@@ -185,7 +202,7 @@ export function QuestRow({
                 className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400 hover:text-[var(--sys-accent-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
               >
                 <SlidersHorizontal size={13} strokeWidth={1.75} />
-                <span>{adjustOpen ? 'Done' : 'Adjust'}</span>
+                <span>{adjustOpen ? t.common.done : t.common.adjust}</span>
               </button>
 
               {variants.length > 1 && (
@@ -198,7 +215,7 @@ export function QuestRow({
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] rounded"
                 >
                   <ArrowLeftRight size={14} strokeWidth={1.75} />
-                  <span>{swapOpen ? 'Close' : 'Swap'}</span>
+                  <span>{swapOpen ? t.common.close : t.common.swap}</span>
                 </button>
               )}
             </div>
@@ -207,7 +224,7 @@ export function QuestRow({
       </div>
 
       <p className="text-[12px] text-slate-500 dark:text-slate-300/80 mb-3 leading-relaxed">
-        {catalogItem.cue}
+        {exText.cue}
       </p>
 
       {adjustOpen && !locked && (
@@ -216,9 +233,9 @@ export function QuestRow({
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
-                Daily Target ({catalogItem.unit})
+                {t.quest.dailyTargetLabel(unitLabel)}
                 {isCustomTarget && (
-                  <span className="ml-1.5 text-[var(--sys-accent)]">· Custom</span>
+                  <span className="ml-1.5 text-[var(--sys-accent)]">{t.quest.customBadge}</span>
                 )}
               </span>
               {isCustomTarget && (
@@ -228,7 +245,9 @@ export function QuestRow({
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--sys-accent-text)] hover:underline"
                 >
                   <RotateCcw size={12} strokeWidth={1.75} />
-                  <span>Reset ({defaultTargetValue})</span>
+                  <span>
+                    {t.common.reset} ({defaultTargetValue})
+                  </span>
                 </button>
               )}
             </div>
@@ -271,11 +290,11 @@ export function QuestRow({
                   max="5000"
                   value={targetInput}
                   onChange={(e) => setTargetInput(e.target.value)}
-                  aria-label={`Set target ${catalogItem.unit} for ${catalogItem.name}`}
+                  aria-label={`${t.quest.dailyTargetLabel(unitLabel)} - ${exText.name}`}
                   className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="primary" className="px-2.5">
-                  Set
+                  {t.common.set}
                 </ActionButton>
               </form>
 
@@ -296,7 +315,7 @@ export function QuestRow({
           <div className="pt-2.5 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)]">
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-text)]">
-                Lower or Edit Logged {catalogItem.unit === 's' ? 'Seconds' : 'Reps'}
+                {t.quest.lowerOrEditLogged(catalogItem.unit)}
               </span>
               {slotProgress.completedValue > 0 && (
                 <button
@@ -304,7 +323,7 @@ export function QuestRow({
                   onClick={() => onSetSlotValue(slotProgress.slot, 0)}
                   className="text-[11px] font-semibold text-slate-500 hover:text-[#EF4444]"
                 >
-                  Clear to 0
+                  {t.common.clearToZero}
                 </button>
               )}
             </div>
@@ -337,11 +356,11 @@ export function QuestRow({
                   max="10000"
                   value={loggedInput}
                   onChange={(e) => setLoggedInput(e.target.value)}
-                  aria-label={`Set completed ${catalogItem.unit} for ${catalogItem.name}`}
+                  aria-label={`${t.quest.lowerOrEditLogged(catalogItem.unit)} - ${exText.name}`}
                   className="w-full min-w-[54px] min-h-[36px] px-2.5 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[13px] font-semibold text-center text-slate-900 dark:text-white tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
                 />
                 <ActionButton type="submit" size="sm" variant="secondary" className="px-2.5">
-                  Save
+                  {t.common.save}
                 </ActionButton>
               </form>
             </div>
@@ -351,13 +370,18 @@ export function QuestRow({
 
       {swapOpen && !locked && (
         <div className="mb-3.5 p-2.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-1.5">
-          <div className="text-[11px] font-semibold text-slate-500 dark:text-[var(--sys-accent-muted)] px-1">
-            Select {slotMeta.label} Exercise (preserves each exercise’s own reps)
+          <div className="text-[11px] font-semibold text-slate-500 dark:text-[var(--sys-accent-muted)] px-1 leading-snug">
+            {t.quest.selectSlotTitle(slotText.label)}
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {variants.map((variant) => {
               const selected = variant.id === catalogItem.id;
               const unlocked = isTier2Unlocked(variant.id, level, difficulty, strength);
+              const vText = t.exercises[variant.id] ?? {
+                name: variant.name,
+                muscleGroup: variant.muscleGroup,
+                cue: variant.cue,
+              };
               return (
                 <button
                   key={variant.id}
@@ -376,16 +400,16 @@ export function QuestRow({
                         : 'border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-700 dark:text-slate-200 hover:border-[rgba(var(--sys-accent-rgb),0.5)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate">{variant.name}</span>
-                    {!unlocked && <Lock size={12} strokeWidth={1.75} className="shrink-0" />}
+                  <div className="flex items-start justify-between gap-1">
+                    <span className="leading-snug break-words">{vText.name}</span>
+                    {!unlocked && <Lock size={12} strokeWidth={1.75} className="shrink-0 mt-0.5" />}
                   </div>
-                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
                     {!unlocked
-                      ? 'Unlocks STR 15 or Cap'
+                      ? t.quest.unlocksTier2Hint
                       : variant.tier === 2
-                        ? 'Tier 2 · +25% XP'
-                        : variant.muscleGroup.split('·')[0].trim()}
+                        ? t.quest.tier2Badge
+                        : vText.muscleGroup.split('·')[0].trim()}
                   </div>
                 </button>
               );
@@ -400,7 +424,7 @@ export function QuestRow({
           max={slotProgress.targetValue}
           height="sm"
           tone="accent"
-          ariaLabel={`${catalogItem.name} progress`}
+          ariaLabel={`${exText.name}`}
         />
       </div>
 
@@ -424,7 +448,7 @@ export function QuestRow({
           type="button"
           disabled={locked || slotProgress.completedValue <= 0}
           onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
-          aria-label={`Subtract ${catalogItem.stepUndo} from ${catalogItem.name}`}
+          aria-label={`-${catalogItem.stepUndo} ${exText.name}`}
           className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
         >
           <Minus size={18} strokeWidth={1.75} />
@@ -434,7 +458,7 @@ export function QuestRow({
           type="button"
           disabled={locked}
           onClick={() => setCustomOpen((o) => !o)}
-          aria-label={`Custom add or subtract amount for ${catalogItem.name}`}
+          aria-label={`+ ${exText.name}`}
           className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
             customOpen
               ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
@@ -460,7 +484,7 @@ export function QuestRow({
             max="5000"
             value={customValue}
             onChange={(e) => setCustomValue(e.target.value)}
-            placeholder={`Amount (${catalogItem.unit})`}
+            placeholder={t.quest.amountPlaceholder(unitLabel)}
             className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[#040B1A] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
           />
           <ActionButton
@@ -470,10 +494,10 @@ export function QuestRow({
             disabled={slotProgress.completedValue <= 0}
             onClick={() => handleCustomDelta(-1)}
           >
-            - Lower
+            {t.quest.lowerBtn}
           </ActionButton>
           <ActionButton type="submit" size="sm" variant="primary">
-            + Add
+            {t.quest.addBtn}
           </ActionButton>
         </form>
       )}

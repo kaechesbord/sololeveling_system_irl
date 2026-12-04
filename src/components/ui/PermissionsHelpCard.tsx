@@ -8,6 +8,8 @@ import {
   HelpCircle,
   Smartphone,
 } from 'lucide-react';
+import { Language } from '@/src/types/system';
+import { getTranslations } from '@/src/i18n/translations';
 import { PushPermissionState } from '@/src/utils/notifications';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
@@ -17,46 +19,25 @@ type GuideSectionId = 'pedometer' | 'battery' | 'notifications' | 'display_updat
 
 interface PermissionsHelpCardProps {
   pushPermission: PushPermissionState;
+  language?: Language;
   onEnablePush: () => void;
 }
 
 export function PermissionsHelpCard({
   pushPermission,
+  language = 'en',
   onEnablePush,
 }: PermissionsHelpCardProps) {
+  const t = getTranslations(language);
   const [brand, setBrand] = useState<PhoneBrand>('xiaomi');
   const [openSection, setOpenSection] = useState<GuideSectionId | null>('battery');
 
   const brandOptions: { id: PhoneBrand; label: string }[] = [
-    { id: 'xiaomi', label: 'Xiaomi / Redmi' },
-    { id: 'samsung', label: 'Samsung' },
-    { id: 'android', label: 'Pixel / Android' },
-    { id: 'ios', label: 'iPhone' },
+    { id: 'xiaomi', label: t.help.brands.xiaomi },
+    { id: 'samsung', label: t.help.brands.samsung },
+    { id: 'android', label: t.help.brands.android },
+    { id: 'ios', label: t.help.brands.ios },
   ];
-
-  const batteryStepsByBrand: Record<PhoneBrand, string[]> = {
-    xiaomi: [
-      'Open your phone Settings app, then tap Apps → Manage apps → Solo System.',
-      'Tap Battery saver and select "No restrictions" so MIUI/HyperOS does not pause the pedometer when the screen is off.',
-      'In the same app page, enable "Autostart" (and allow background activity if listed).',
-      'Optional for heavy battery savers: open Recent Apps, press and hold Solo System, and tap the Lock icon.',
-    ],
-    samsung: [
-      'Open your phone Settings app → Apps → Solo System → Battery.',
-      'Select "Unrestricted" instead of Optimized so step counting continues with the screen locked.',
-      'Go to Settings → Device care → Battery → Background usage limits and make sure Solo System is not in Sleeping or Deep sleeping apps.',
-    ],
-    android: [
-      'Press and hold the Solo System app icon on your home screen and tap App info (i).',
-      'Tap App battery usage, turn on "Allow background usage", then tap it and choose "Unrestricted".',
-      'Keep standard Battery Saver turned off during long runs if your device throttles background sensors.',
-    ],
-    ios: [
-      'When using the web app on iPhone, keep Safari active or switch to Cadence Pace mode if iOS pauses motion sensors while locked.',
-      'Open iPhone Settings → Safari and verify Motion & Orientation Access is enabled.',
-      'Add the app to your Home Screen from Safari Share → Add to Home Screen for full-screen ergonomics.',
-    ],
-  };
 
   const sections: {
     id: GuideSectionId;
@@ -68,70 +49,48 @@ export function PermissionsHelpCard({
   }[] = [
     {
       id: 'pedometer',
-      title: '1. Screen-Off Step Counting (Physical Activity)',
-      subtitle: 'Allow motion sensors so steps count in your pocket with the screen locked',
+      title: t.help.sections.pedometerTitle,
+      subtitle: t.help.sections.pedometerSub,
       icon: <Footprints size={17} strokeWidth={1.75} />,
       steps:
         brand === 'ios'
-          ? [
-              'Open the Quest tab, scroll to Running / Brisk Jog, and tap Start Pedometer.',
-              'Tap "Allow" when Safari asks for Motion & Orientation Access.',
-              'If previously blocked, reload the page or re-enable Motion Access in iPhone Settings → Safari.',
-            ]
-          : [
-              'Open the Quest tab, scroll to Running / Brisk Jog, and tap Start Pedometer.',
-              'Tap "Allow" when Android asks for Physical Activity permission.',
-              'If you tapped Deny earlier: open Phone Settings → Apps → Solo System → Permissions → Physical activity → select Allow.',
-              'Once "Tracking · Safe to lock screen" appears, press your phone’s power button to turn the screen off and prevent accidental taps.',
-            ],
+          ? t.help.sections.pedometerStepsIos
+          : t.help.sections.pedometerStepsAndroid,
     },
     {
       id: 'battery',
-      title: '2. Keep Pedometer Running When Screen Is Off',
-      subtitle: 'Prevent your phone’s battery saver from stopping background step tracking',
+      title: t.help.sections.batteryTitle,
+      subtitle: t.help.sections.batterySub,
       icon: <BatteryCharging size={17} strokeWidth={1.75} />,
-      steps: batteryStepsByBrand[brand],
+      steps: t.help.sections.batterySteps[brand],
     },
     {
       id: 'notifications',
-      title: '3. Daily Push Reminders & Exact Alarms',
-      subtitle: 'Ensure Morning, Midday, and Evening alerts arrive on time',
+      title: t.help.sections.notifTitle,
+      subtitle: t.help.sections.notifSub,
       icon: <Bell size={17} strokeWidth={1.75} />,
       steps:
         brand === 'ios'
-          ? [
-              'Add the app to your Home Screen via Safari Share → Add to Home Screen.',
-              'Tap Enable Push in System Reminders above and tap Allow.',
-              'Verify in iPhone Settings → Notifications that alerts are turned on.',
-            ]
-          : [
-              'Tap "Enable Push" in the System Reminders card above and choose Allow.',
-              'Open Phone Settings → Apps → Solo System → Notifications and make sure Show notifications is On.',
-              'In the same App info page, open "Alarms & reminders" (if shown) and turn on "Allow setting alarms and reminders" so Doze mode does not delay alerts.',
-              'Tap "Send Push Test" above and lock your phone screen right away to confirm the alert pops up in 3–4 seconds.',
-            ],
+          ? t.help.sections.notifStepsIos
+          : t.help.sections.notifStepsAndroid,
       action:
         pushPermission !== 'granted' && pushPermission !== 'unsupported' ? (
           <ActionButton size="sm" variant="primary" onClick={onEnablePush}>
-            Enable Push Now
+            {t.help.enablePushNow}
           </ActionButton>
         ) : (
           <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#2563EB] dark:text-[#7DD3FC]">
             <CheckCircle2 size={15} strokeWidth={1.75} />
-            <span>Notification permission is currently granted</span>
+            <span>{t.help.pushAlreadyGranted}</span>
           </div>
         ),
     },
     {
       id: 'display_updates',
-      title: '4. Notch Overlap Fix & Keeping Progress Safe',
-      subtitle: 'Adjust header height and understand how app updates preserve data',
+      title: t.help.sections.displayTitle,
+      subtitle: t.help.sections.displaySub,
       icon: <Smartphone size={17} strokeWidth={1.75} />,
-      steps: [
-        'If your phone’s clock or battery bar overlaps the top header, tap +24px, +36px, or +48px under Mobile Header Clearance in Display Theme.',
-        'Your Level, XP, Streak, and Daily Reps are saved in persistent native phone storage—app updates and reboots keep all progress.',
-        'Important: never tap "Clear all data" / "Clear storage" inside Android App Info unless you intentionally want to wipe your progress.',
-      ],
+      steps: t.help.sections.displaySteps,
     },
   ];
 
@@ -142,12 +101,12 @@ export function PermissionsHelpCard({
           <div className="w-9 h-9 rounded-[4px] border border-[#2563EB]/30 dark:border-[#38BDF8]/35 bg-[#2563EB]/10 dark:bg-[#38BDF8]/10 text-[#2563EB] dark:text-[#7DD3FC] flex items-center justify-center shrink-0">
             <HelpCircle size={18} strokeWidth={1.75} />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-[16px] font-bold text-slate-900 dark:text-[#F0F7FF]">
-              Phone &amp; OS Permissions Help Guide
+              {t.help.title}
             </h2>
             <p className="text-[12px] text-slate-500 dark:text-slate-300/80">
-              Step-by-step instructions to configure permissions, battery saver, and screen-off tracking on your device.
+              {t.help.subtitle}
             </p>
           </div>
         </div>
@@ -156,7 +115,7 @@ export function PermissionsHelpCard({
       {/* Phone Brand Selector */}
       <div className="mb-4">
         <div className="text-[11px] font-semibold text-slate-500 dark:text-[#93C5FD] mb-1.5">
-          Select Your Phone Brand for Exact Menu Names
+          {t.help.brandPrompt}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
           {brandOptions.map((opt) => (
@@ -199,7 +158,7 @@ export function PermissionsHelpCard({
                     <div className="text-[13px] font-bold text-slate-900 dark:text-[#E0F2FE]">
                       {sec.title}
                     </div>
-                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-0.5">
                       {sec.subtitle}
                     </div>
                   </div>

@@ -14,9 +14,11 @@ import {
 import { ExerciseSlot, ShopItemId, SystemState } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import { SHOP_ITEMS } from '@/src/data/rpgData';
+import { getTranslations } from '@/src/i18n/translations';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
 import { ActionButton } from '@/src/components/ui/ActionButton';
+import { TappableName } from '@/src/components/ui/TappableName';
 
 interface ShopScreenProps {
   state: SystemState;
@@ -50,6 +52,7 @@ export function ShopScreen({
   const [manaTargetPickerOpen, setManaTargetPickerOpen] = useState(false);
 
   const { profile, inventory, activeEffects, dailyQuest, bossRaid } = state;
+  const t = getTranslations(profile.language);
 
   const totalInventoryCount = Object.values(inventory).reduce((sum, n) => sum + (n ?? 0), 0);
   const xpBoostRem = formatRemainingHours(activeEffects.xpBoostUntil);
@@ -98,7 +101,7 @@ export function ShopScreen({
     <div className="space-y-4">
       {/* Shop Hero & Gold Balance */}
       <SystemCard tone="hero">
-        <SystemWindowHeader title="SYSTEM SHOP" />
+        <SystemWindowHeader title={t.shop.headerTitle} />
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
@@ -107,17 +110,17 @@ export function ShopScreen({
             </div>
             <div className="min-w-0">
               <div className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)]">
-                Available Currency
+                {t.shop.availableCurrency}
               </div>
               <div className="text-[24px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF] dark:system-text-glow leading-tight">
-                {profile.gold.toLocaleString()} Gold
+                {profile.gold.toLocaleString()} {t.common.gold}
               </div>
             </div>
           </div>
 
           <div className="text-left sm:text-right text-[12px] text-slate-500 dark:text-slate-400 tabular-nums">
-            <div>Daily Quest Clear: +35 Gold</div>
-            <div>Daily Habits: +10 Gold · Sudden Quests: +20 Gold</div>
+            <div>{t.shop.earnRatesLine1}</div>
+            <div>{t.shop.earnRatesLine2}</div>
           </div>
         </div>
 
@@ -126,19 +129,19 @@ export function ShopScreen({
             {xpBoostRem && (
               <span className="inline-flex items-center gap-1">
                 <Zap size={14} strokeWidth={1.75} />
-                <span>2x XP Boost ({xpBoostRem})</span>
+                <span>{t.shop.xpBoostActive(xpBoostRem)}</span>
               </span>
             )}
             {stealthRem && (
               <span className="inline-flex items-center gap-1">
                 <EyeOff size={14} strokeWidth={1.75} />
-                <span>Stealth Mode ({stealthRem})</span>
+                <span>{t.shop.stealthActive(stealthRem)}</span>
               </span>
             )}
             {restPassToday && (
               <span className="inline-flex items-center gap-1">
                 <HeartPulse size={14} strokeWidth={1.75} />
-                <span>Rest Pass Active Today</span>
+                <span>{t.shop.restPassActiveToday}</span>
               </span>
             )}
           </div>
@@ -157,7 +160,7 @@ export function ShopScreen({
           }`}
         >
           <ShoppingBag size={16} strokeWidth={1.75} />
-          <span>System Store</span>
+          <span className="truncate">{t.shop.tabStore}</span>
         </button>
         <button
           type="button"
@@ -169,7 +172,7 @@ export function ShopScreen({
           }`}
         >
           <Package size={16} strokeWidth={1.75} />
-          <span>Inventory ({totalInventoryCount})</span>
+          <span className="truncate">{t.shop.tabInventory(totalInventoryCount)}</span>
         </button>
       </div>
 
@@ -178,7 +181,7 @@ export function ShopScreen({
         {/* Store Catalog */}
         <div className={mobileSection === 'shop' ? 'block' : 'hidden lg:block'}>
           <SystemCard>
-            <div className="flex items-center justify-between gap-2 mb-3.5">
+            <div className="flex items-center justify-between gap-2 mb-1">
               <div className="flex items-center gap-2">
                 <ShoppingBag
                   size={18}
@@ -186,35 +189,39 @@ export function ShopScreen({
                   className="text-[var(--sys-accent-text)]"
                 />
                 <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-                  System Store
+                  {t.shop.storeTitle}
                 </h2>
               </div>
-              <span className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-                Lv. {profile.level} Access
+              <span className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums shrink-0">
+                {t.shop.levelAccess(profile.level)}
               </span>
             </div>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
+              {t.shop.storeHint}
+            </p>
 
             <div className="divide-y divide-slate-200/80 dark:divide-[rgba(var(--sys-accent-rgb),0.14)]">
               {SHOP_ITEMS.map((item) => {
                 const lockedByLevel = profile.level < item.minLevel;
                 const canAfford = profile.gold >= item.cost;
+                const itemText = t.shopItems[item.id];
 
                 return (
                   <div key={item.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
                     <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-start gap-3 min-w-0">
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
                         <div className="w-10 h-10 rounded-[4px] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-[var(--sys-accent-text)] flex items-center justify-center shrink-0">
                           {renderItemIcon(item.id)}
                         </div>
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="text-[14px] font-bold text-slate-900 dark:text-white">
-                            {item.name}
+                            <TappableName text={itemText.name} />
                           </div>
                           <div className="text-[12px] font-medium text-[var(--sys-accent-text)] mt-0.5">
-                            {item.summary}
+                            {itemText.summary}
                           </div>
                           <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
-                            {item.effectDetail}
+                            {itemText.effectDetail}
                           </p>
                         </div>
                       </div>
@@ -222,10 +229,10 @@ export function ShopScreen({
 
                     <div className="flex items-center justify-between gap-3 pl-[52px]">
                       <div className="text-[13px] font-bold tabular-nums text-slate-900 dark:text-[#F0F7FF]">
-                        {item.cost} Gold
+                        {item.cost} {t.common.gold}
                         {lockedByLevel && (
                           <span className="ml-2 text-[11px] font-medium text-[#EF4444]">
-                            · Requires Lv. {item.minLevel}
+                            · {t.shop.requiresLevel(item.minLevel)}
                           </span>
                         )}
                       </div>
@@ -239,10 +246,12 @@ export function ShopScreen({
                         {lockedByLevel ? (
                           <>
                             <Lock size={14} strokeWidth={1.75} />
-                            <span>Lv. {item.minLevel}</span>
+                            <span>
+                              {t.common.levelShort} {item.minLevel}
+                            </span>
                           </>
                         ) : (
-                          <span>Buy</span>
+                          <span>{t.shop.buyBtn(item.cost)}</span>
                         )}
                       </ActionButton>
                     </div>
@@ -256,25 +265,28 @@ export function ShopScreen({
         {/* Player Inventory */}
         <div className={mobileSection === 'inventory' ? 'block' : 'hidden lg:block'}>
           <SystemCard>
-            <div className="flex items-center justify-between gap-2 mb-3.5">
+            <div className="flex items-center justify-between gap-2 mb-1">
               <div className="flex items-center gap-2">
                 <Package size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
                 <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-                  Hunter Inventory
+                  {t.shop.inventoryTitle}
                 </h2>
               </div>
-              <span className="text-[12px] font-semibold text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-                {totalInventoryCount} Items Held
+              <span className="text-[12px] font-semibold text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums shrink-0">
+                {t.shop.itemsHeld(totalInventoryCount)}
               </span>
             </div>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mb-3.5">
+              {t.shop.inventoryHint}
+            </p>
 
             {totalInventoryCount === 0 ? (
               <div className="py-10 text-center">
                 <p className="text-[14px] font-semibold text-slate-900 dark:text-white">
-                  Inventory is empty
+                  {t.shop.emptyTitle}
                 </p>
                 <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-1 max-w-xs mx-auto leading-relaxed">
-                  Earn Gold from Daily Quests, Habits, and Sudden Quests, or reach a 7-day streak for a free Random Blessed Box.
+                  {t.shop.emptyDesc}
                 </p>
               </div>
             ) : (
@@ -282,25 +294,26 @@ export function ShopScreen({
                 {SHOP_ITEMS.filter((item) => (inventory[item.id] ?? 0) > 0).map((item) => {
                   const owned = inventory[item.id] ?? 0;
                   const disabled = isItemUseDisabled(item.id);
+                  const itemText = t.shopItems[item.id];
 
                   return (
                     <div key={item.id} className="py-3.5 first:pt-0 last:pb-0 space-y-2.5">
                       <div className="flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
                           <div className="w-10 h-10 rounded-[4px] border border-[rgba(var(--sys-accent-rgb),0.35)] bg-[rgba(var(--sys-accent-rgb),0.08)] text-[var(--sys-accent-text)] flex items-center justify-center shrink-0">
                             {renderItemIcon(item.id)}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <span className="text-[14px] font-bold text-slate-900 dark:text-white truncate">
-                                {item.name}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="text-[14px] font-bold text-slate-900 dark:text-white min-w-0 flex-1">
+                                <TappableName text={itemText.name} />
                               </span>
-                              <span className="text-[12px] font-bold tabular-nums text-[var(--sys-accent-text)]">
+                              <span className="text-[12px] font-bold tabular-nums text-[var(--sys-accent-text)] shrink-0">
                                 ×{owned}
                               </span>
                             </div>
-                            <div className="text-[12px] text-slate-500 dark:text-slate-400 truncate">
-                              {item.summary}
+                            <div className="text-[12px] text-slate-500 dark:text-slate-400">
+                              <TappableName text={itemText.summary} />
                             </div>
                           </div>
                         </div>
@@ -310,44 +323,53 @@ export function ShopScreen({
                           variant="primary"
                           disabled={disabled}
                           onClick={() => handleUseItem(item.id)}
+                          className="shrink-0"
                         >
-                          {item.useLabel}
+                          {itemText.useLabel}
                         </ActionButton>
                       </div>
 
-                      {item.id === 'mana_potion' && manaTargetPickerOpen && !dailyQuest.dailyClearClaimed && (
-                        <div className="p-2.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-1.5">
-                          <div className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-muted)]">
-                            Choose exercise to reduce by 25% today:
+                      {item.id === 'mana_potion' &&
+                        manaTargetPickerOpen &&
+                        !dailyQuest.dailyClearClaimed && (
+                          <div className="p-2.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-1.5">
+                            <div className="text-[11px] font-semibold text-slate-600 dark:text-[var(--sys-accent-muted)]">
+                              {t.shop.manaPickerPrompt}
+                            </div>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {(Object.keys(dailyQuest.slots) as ExerciseSlot[]).map((slotKey) => {
+                                const slot = dailyQuest.slots[slotKey];
+                                const meta = EXERCISE_CATALOG[slot.variantId];
+                                const exName = t.exercises[slot.variantId]?.name ?? meta.name;
+                                const alreadyReduced = Boolean(slot.manaReduced);
+                                return (
+                                  <button
+                                    key={slotKey}
+                                    type="button"
+                                    disabled={alreadyReduced}
+                                    onClick={() => {
+                                      onUseManaPotion(slotKey);
+                                      setManaTargetPickerOpen(false);
+                                    }}
+                                    className="text-left px-2.5 py-2 rounded-[4px] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[12px] text-slate-900 dark:text-white hover:border-[var(--sys-accent)] disabled:opacity-45"
+                                  >
+                                    <div className="font-semibold leading-snug break-words">
+                                      {exName}
+                                    </div>
+                                    <div className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                                      {alreadyReduced
+                                        ? t.shop.manaAlreadyReduced
+                                        : t.shop.manaCurrentTarget(
+                                            slot.targetValue.toLocaleString(),
+                                            t.common.units[meta.unit]
+                                          )}
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-                          <div className="grid grid-cols-2 gap-1.5">
-                            {(Object.keys(dailyQuest.slots) as ExerciseSlot[]).map((slotKey) => {
-                              const slot = dailyQuest.slots[slotKey];
-                              const meta = EXERCISE_CATALOG[slot.variantId];
-                              const alreadyReduced = Boolean(slot.manaReduced);
-                              return (
-                                <button
-                                  key={slotKey}
-                                  type="button"
-                                  disabled={alreadyReduced}
-                                  onClick={() => {
-                                    onUseManaPotion(slotKey);
-                                    setManaTargetPickerOpen(false);
-                                  }}
-                                  className="text-left px-2.5 py-2 rounded-[4px] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-[12px] text-slate-900 dark:text-white hover:border-[var(--sys-accent)] disabled:opacity-45"
-                                >
-                                  <div className="font-semibold truncate">{meta.name}</div>
-                                  <div className="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums">
-                                    {alreadyReduced
-                                      ? 'Already reduced'
-                                      : `Current: ${slot.targetValue.toLocaleString()} ${meta.unit}`}
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
+                        )}
                     </div>
                   );
                 })}
