@@ -9,6 +9,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pages: write
+      id-token: write
 
     steps:
       - uses: actions/checkout@v4
@@ -52,3 +54,17 @@ jobs:
           files: |
             android/app/build/outputs/apk/debug/app-debug.apk
             dist.zip
+
+      # 4. Priprema i šalje version.json + dist.zip na GitHub Pages (besplatni brzi OTA)
+      - name: Generate OTA files for GitHub Pages
+        run: |
+          mkdir -p gh-pages-deploy
+          cp dist.zip gh-pages-deploy/dist.zip
+          VERSION_TAG="v1.0.${{ github.run_number }}"
+          echo "{\"version\": \"$VERSION_TAG\", \"url\": \"https://kaechesbord.github.io/sololeveling_system_irl/dist.zip\"}" > gh-pages-deploy/version.json
+
+      - name: Deploy OTA bundle to GitHub Pages
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./gh-pages-deploy
