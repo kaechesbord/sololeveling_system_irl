@@ -1,26 +1,36 @@
-import {createRoot} from 'react-dom/client';
+import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
+import { Capacitor } from '@capacitor/core';
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { hydratePersistentStorage } from './utils/persistentStorage';
 
 // Obavezno: javlja sistemu da se trenutna verzija uspješno pokrenula
-CapacitorUpdater.notifyAppReady();
+if (Capacitor.isNativePlatform()) {
+  CapacitorUpdater.notifyAppReady();
+}
 
-// Funkcija koja provjerava najnoviji release na tvom GitHubu
+// Funkcija koja provjerava najnoviji update preko GitHub Pages
 async function checkForUpdates() {
+  if (!Capacitor.isNativePlatform()) return;
+
   try {
-    // Zamijeni TVOJE_IME i IME_REPOZITORIJA sa svojim podacima sa GitHuba
-    const res = await fetch('https://api.github.com/repos/kaechesbord/sololeveling_system_irl/releases/latest');
+    // Dodatak ?t=Date.now() garantuje da mobitel ne čita staru keširanu verziju
+    const res = await fetch(
+      `https://kaechesbord.github.io/sololeveling_system_irl/version.json?t=${Date.now()}`,
+      { cache: 'no-store' }
+    );
+    if (!res.ok) return;
+
     const data = await res.json();
-    const latestVersion = data.tag_name; // npr. "v1.0.1"
-    const zipAsset = data.assets?.find((a: any) => a.name === 'dist.zip');
+    const latestVersion = data.version; // npr. "v1.0.15"
+    const zipUrl = data.url; // "https://kaechesbord.github.io/sololeveling_system_irl/dist.zip"
 
     const current = await CapacitorUpdater.current();
-    
-    if (zipAsset && latestVersion && current.bundle.version !== latestVersion) {
+
+    if (zipUrl && latestVersion && current.bundle.version !== latestVersion) {
       const bundle = await CapacitorUpdater.download({
-        url: zipAsset.browser_download_url,
+        url: `${zipUrl}?t=${Date.now()}`,
         version: latestVersion,
       });
       // Primijeni update sljedeći put kad korisnik zatvori/otvori aplikaciju
