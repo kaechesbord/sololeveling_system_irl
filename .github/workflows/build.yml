@@ -31,31 +31,42 @@ jobs:
           cd dist
           zip -r ../dist.zip *
 
-      # 2. Pravi pravi Android APK fajl
+      # 2. Pravi pravi Android APK fajl (Release verzija spremna za potpis)
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Sync Capacitor & Build APK
+      - name: Sync Capacitor & Build Unsigned APK
         run: |
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew assembleRelease
 
-      # 3. Objavljuje i APK i dist.zip na GitHub Releases
+      # 3. Potpisuje APK tvojim stalnim ključem iz GitHub Secrets
+      - name: Sign Release APK
+        uses: r0adkll/sign-android-release@v1
+        id: sign_app
+        with:
+          releaseDirectory: android/app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: ${{ secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+
+      # 4. Objavljuje potpisani APK i dist.zip na GitHub Releases
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
           files: |
-            android/app/build/outputs/apk/debug/app-debug.apk
+            ${{ steps.sign_app.outputs.signedReleaseFile }}
             dist.zip
 
-      # 4. Priprema i šalje version.json + dist.zip na GitHub Pages (besplatni brzi OTA)
+      # 5. Priprema i šalje version.json + dist.zip na GitHub Pages (besplatni brzi OTA)
       - name: Generate OTA files for GitHub Pages
         run: |
           mkdir -p gh-pages-deploy
