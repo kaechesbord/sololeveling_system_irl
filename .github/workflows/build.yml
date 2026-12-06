@@ -31,7 +31,7 @@ jobs:
           cd dist
           zip -r ../dist.zip *
 
-      # 2. Pravi pravi Android APK fajl (Release verzija spremna za potpis)
+      # 2. Pravi Android APK fajl
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
@@ -45,16 +45,26 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleRelease
 
-      # 3. Potpisuje APK tvojim stalnim ključem iz GitHub Secrets
+      # 3. Poravnava i potpisuje APK ugrađenim Android SDK alatima (bez greške 29.0.3)
       - name: Sign Release APK
-        uses: r0adkll/sign-android-release@v1
-        id: sign_app
-        with:
-          releaseDirectory: android/app/build/outputs/apk/release
-          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
-          alias: ${{ secrets.ALIAS }}
-          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
-          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          echo "$SIGNING_KEY" | base64 --decode > release.keystore
+          BUILD_TOOLS_DIR=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          "$BUILD_TOOLS_DIR/zipalign" -v -p 4 "$UNSIGNED_APK" aligned.apk
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$ALIAS" \
+            --ks-pass "pass:$KEY_STORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out app-release-signed.apk \
+            aligned.apk
+          rm -f release.keystore aligned.apk
 
       # 4. Objavljuje potpisani APK i dist.zip na GitHub Releases
       - name: Create Release
@@ -63,7 +73,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: Release v1.0.${{ github.run_number }}
           files: |
-            ${{ steps.sign_app.outputs.signedReleaseFile }}
+            app-release-signed.apk
             dist.zip
 
       # 5. Priprema i šalje version.json + dist.zip na GitHub Pages (besplatni brzi OTA)
