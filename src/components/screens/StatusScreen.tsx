@@ -30,6 +30,7 @@ import {
   SENSE_PROGRESS_PER_STAT,
   STAT_POINTS_PER_LEVEL,
   stepsToKm,
+  VITALITY_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
 import { TITLES_CATALOG } from '@/src/data/rpgData';
 import { buildSortedLeaderboard } from '@/src/data/mockHunters';
@@ -94,6 +95,8 @@ export function StatusScreen({
     agiBonusPct,
     restSecs,
     maxShields,
+    vitProg: profile.vitalityProgress,
+    vitMax: VITALITY_PROGRESS_PER_STAT,
     hiddenPct: hiddenQuestPct,
     senseProg: profile.senseProgress,
     senseMax: SENSE_PROGRESS_PER_STAT,

@@ -40,8 +40,8 @@ import { ProgressRing } from '@/src/components/ui/ProgressRing';
 import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 import { JumpRopeCard } from '@/src/components/ui/JumpRopeCard';
-import { RestTimerCard } from '@/src/components/ui/RestTimerCard';
 import { TappableName } from '@/src/components/ui/TappableName';
+import { useRestTimer } from '@/src/hooks/useRestTimer';
 
 interface QuestScreenProps {
   state: SystemState;
@@ -52,6 +52,7 @@ interface QuestScreenProps {
   onShuffleRotation: () => void;
   onClaimDailyClear: () => void;
   onCheckInHabit: (habit: 'hydration' | 'sleep') => void;
+  onCompleteRest: (exerciseName: string, options?: { sendWebPush?: boolean }) => void;
   onScanHiddenQuest: () => void;
   onLogHiddenQuest: (delta: number) => void;
   onDismissHiddenQuest: () => void;
@@ -130,6 +131,7 @@ export function QuestScreen({
   onShuffleRotation,
   onClaimDailyClear,
   onCheckInHabit,
+  onCompleteRest,
   onScanHiddenQuest,
   onLogHiddenQuest,
   onDismissHiddenQuest,
@@ -156,6 +158,13 @@ export function QuestScreen({
   const language = profile.language;
   const t = getTranslations(language);
   const countdown = getCountdownToMidnight();
+
+  const restTimer = useRestTimer({
+    agility: profile.stats.agility,
+    language,
+    onCompleteRest,
+  });
+  const restRewardsClaimed = dailyQuest.restRewardsClaimed ?? 0;
 
   const slotList = [
     dailyQuest.slots.push,
@@ -681,65 +690,59 @@ export function QuestScreen({
         </SystemCard>
       )}
 
-      {/* Daily Discipline Check-in (Intelligence) & Agility Rest Timer */}
+      {/* Daily Discipline Check-in (Intelligence) */}
       <SystemCard padding="md">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5 items-stretch">
-          <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[var(--sys-surface-dark)] border border-slate-300/85 dark:border-[rgba(var(--sys-accent-rgb),0.24)] flex flex-col justify-between gap-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 min-w-0">
-                <Brain size={16} strokeWidth={1.75} className="text-[var(--sys-accent)] shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[13px] font-bold text-slate-900 dark:text-[#F0F7FF]">
-                    {t.quest.habitsTitle}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-                    {t.quest.habitsMeta(profile.intelProgress, INTEL_PROGRESS_PER_STAT)}
-                  </div>
-                </div>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Brain size={16} strokeWidth={1.75} className="text-[var(--sys-accent)] shrink-0" />
+            <div className="min-w-0">
+              <div className="text-[13px] font-bold text-slate-900 dark:text-[#F0F7FF]">
+                {t.quest.habitsTitle}
+              </div>
+              <div className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
+                {t.quest.habitsMeta(profile.intelProgress, INTEL_PROGRESS_PER_STAT)}
               </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={dailyHabits.hydrationMet}
-                onClick={() => onCheckInHabit('hydration')}
-                className={`min-h-[42px] px-2.5 py-2 rounded-[4px] border flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors ${
-                  dailyHabits.hydrationMet
-                    ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
-                    : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
-                }`}
-              >
-                <Droplets size={15} strokeWidth={1.75} className="shrink-0" />
-                <span className="truncate">
-                  {dailyHabits.hydrationMet ? `${t.quest.waterBtn} ✓` : t.quest.waterBtn}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                disabled={dailyHabits.sleepMet}
-                onClick={() => onCheckInHabit('sleep')}
-                className={`min-h-[42px] px-2.5 py-2 rounded-[4px] border flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors ${
-                  dailyHabits.sleepMet
-                    ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
-                    : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
-                }`}
-              >
-                <Moon size={15} strokeWidth={1.75} className="shrink-0" />
-                <span className="truncate">
-                  {dailyHabits.sleepMet ? `${t.quest.sleepBtn} ✓` : t.quest.sleepBtn}
-                </span>
-              </button>
-            </div>
-
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-              {t.quest.habitsExplain}
-            </p>
           </div>
 
-          <RestTimerCard agility={profile.stats.agility} language={language} />
+          <div className="grid grid-cols-2 gap-2 sm:w-72 shrink-0">
+            <button
+              type="button"
+              disabled={dailyHabits.hydrationMet}
+              onClick={() => onCheckInHabit('hydration')}
+              className={`min-h-[40px] px-2.5 py-2 rounded-[4px] border flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors ${
+                dailyHabits.hydrationMet
+                  ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                  : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
+              }`}
+            >
+              <Droplets size={15} strokeWidth={1.75} className="shrink-0" />
+              <span className="truncate">
+                {dailyHabits.hydrationMet ? `${t.quest.waterBtn} ✓` : t.quest.waterBtn}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              disabled={dailyHabits.sleepMet}
+              onClick={() => onCheckInHabit('sleep')}
+              className={`min-h-[40px] px-2.5 py-2 rounded-[4px] border flex items-center justify-center gap-1.5 text-[12px] font-semibold transition-colors ${
+                dailyHabits.sleepMet
+                  ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                  : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.28)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-800 dark:text-white hover:border-[var(--sys-accent)]'
+              }`}
+            >
+              <Moon size={15} strokeWidth={1.75} className="shrink-0" />
+              <span className="truncate">
+                {dailyHabits.sleepMet ? `${t.quest.sleepBtn} ✓` : t.quest.sleepBtn}
+              </span>
+            </button>
+          </div>
         </div>
+
+        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug mt-2.5">
+          {t.quest.habitsExplain}
+        </p>
       </SystemCard>
 
       {/* 4 Balanced Exercise Cards (Responsive 1-col mobile, 2-col desktop) */}
@@ -759,6 +762,8 @@ export function QuestScreen({
           language={language}
           icon={renderSlotIcon('push')}
           locked={dailyQuest.dailyClearClaimed}
+          restTimer={restTimer}
+          restRewardsClaimed={restRewardsClaimed}
           onLog={onLogSlot}
           onSetSlotValue={onSetSlotValue}
           onUpdateTarget={onUpdateSlotTarget}
@@ -780,6 +785,8 @@ export function QuestScreen({
           language={language}
           icon={renderSlotIcon('pull_posterior')}
           locked={dailyQuest.dailyClearClaimed}
+          restTimer={restTimer}
+          restRewardsClaimed={restRewardsClaimed}
           onLog={onLogSlot}
           onSetSlotValue={onSetSlotValue}
           onUpdateTarget={onUpdateSlotTarget}
@@ -801,6 +808,8 @@ export function QuestScreen({
           language={language}
           icon={renderSlotIcon('legs_core')}
           locked={dailyQuest.dailyClearClaimed}
+          restTimer={restTimer}
+          restRewardsClaimed={restRewardsClaimed}
           onLog={onLogSlot}
           onSetSlotValue={onSetSlotValue}
           onUpdateTarget={onUpdateSlotTarget}
@@ -857,6 +866,8 @@ export function QuestScreen({
             language={language}
             icon={renderSlotIcon('cardio_run')}
             locked={dailyQuest.dailyClearClaimed}
+            restTimer={restTimer}
+            restRewardsClaimed={restRewardsClaimed}
             onLog={onLogSlot}
             onSetSlotValue={onSetSlotValue}
             onUpdateTarget={onUpdateSlotTarget}

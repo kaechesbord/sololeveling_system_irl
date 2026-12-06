@@ -40,6 +40,7 @@ export default function App() {
     shuffleDailyRotation,
     claimDailyClear,
     checkInHabit,
+    completeRestInterval,
     scanForHiddenQuest,
     logHiddenQuest,
     dismissHiddenQuest,
@@ -273,6 +274,7 @@ export default function App() {
               onShuffleRotation={shuffleDailyRotation}
               onClaimDailyClear={claimDailyClear}
               onCheckInHabit={checkInHabit}
+              onCompleteRest={completeRestInterval}
               onScanHiddenQuest={scanForHiddenQuest}
               onLogHiddenQuest={logHiddenQuest}
               onDismissHiddenQuest={dismissHiddenQuest}

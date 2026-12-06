@@ -124,8 +124,15 @@ export interface SystemTranslations {
     sleepBtn: string;
     habitsExplain: string;
     restTimerTitle: string;
-    restTimerMeta: (reduction: number, defSecs: number) => string;
-    restTimerExplain: string;
+    restPillCollapsed: (secs: number) => string;
+    restSkip: string;
+    restAgilityBuff: (reduction: number) => string;
+    restVitalityRewardBadge: (claimed: number, max: number) => string;
+    restVitalityMaxedBadge: (claimed: number, max: number) => string;
+    restMicroCopy: string;
+    restCompleteTitle: string;
+    restCompleteReady: string;
+    restCompleteRewarded: (xp: number) => string;
     cardioModes: {
       running: string;
       jump_rope: string;
@@ -229,6 +236,8 @@ export interface SystemTranslations {
           agiBonusPct: number;
           restSecs: number;
           maxShields: number;
+          vitProg: number;
+          vitMax: number;
           hiddenPct: number;
           senseProg: number;
           senseMax: number;
@@ -414,7 +423,9 @@ export interface SystemTranslations {
   exercises: Record<ExerciseVariantId, ExerciseTextEntry>;
   shopItems: Record<ShopItemId, ShopItemTextEntry>;
   titles: Record<TitleId, TitleTextEntry>;
-  nativeNotifications: Record<ReminderSchedule['id'], { title: string; body: string }>;
+  nativeNotifications: Record<ReminderSchedule['id'], { title: string; body: string }> & {
+    restDone: { title: string; body: string };
+  };
 }
 
 const EN_TRANSLATIONS: SystemTranslations = {
@@ -539,10 +550,18 @@ const EN_TRANSLATIONS: SystemTranslations = {
     habitsExplain:
       'Tap once per day after drinking 2L+ water or sleeping 7h+ (resets at 00:00). Every 6 check-ins gives +1 Intelligence.',
     restTimerTitle: 'Rest Timer',
-    restTimerMeta: (reduction, defSecs) =>
-      `60s base − ${reduction}s Agility (${defSecs}s default)`,
-    restTimerExplain:
-      'Countdown between sets (15s–180s). Every 5 Agility reduces default rest by 1s; vibrates when done.',
+    restPillCollapsed: (secs) => `Rest (${secs}s)`,
+    restSkip: 'Skip',
+    restAgilityBuff: (reduction) => `Agility Bonus: -${reduction}s recovery`,
+    restVitalityRewardBadge: (claimed, max) =>
+      `Full rest: +2 VIT & +5 XP (${claimed}/${max} today)`,
+    restVitalityMaxedBadge: (claimed, max) =>
+      `Daily rest bonus complete (${claimed}/${max})`,
+    restMicroCopy:
+      'Rest between sets. Higher Agility reduces rest time; completing full rests builds Vitality.',
+    restCompleteTitle: 'Rest Complete',
+    restCompleteReady: 'Ready for your next set!',
+    restCompleteRewarded: (xp) => `+2 VIT Progress · +${xp} XP`,
     cardioModes: {
       running: 'Running',
       jump_rope: 'Jump Rope',
@@ -665,7 +684,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
         code: 'VIT',
         name: 'Vitality',
         plainEffect: (ctx) =>
-          `Every 10 VIT = +1 Fatigue Shield (max ${ctx.maxShields}). Protects your streak if you miss 1 day.`,
+          `Every 10 VIT = +1 Fatigue Shield (max ${ctx.maxShields}). Complete full rests (${ctx.vitProg}/${ctx.vitMax}) to gain +1 VIT.`,
       },
       sense: {
         code: 'SEN',
@@ -1108,6 +1127,10 @@ const EN_TRANSLATIONS: SystemTranslations = {
       title: 'System Warning: Quest Ends at Midnight',
       body: 'Finish remaining exercises before 00:00 to protect your streak.',
     },
+    restDone: {
+      title: 'System Alert: Rest Complete',
+      body: 'Rest countdown reached 00:00. Begin your next set!',
+    },
   },
 };
 
@@ -1233,10 +1256,18 @@ const BS_TRANSLATIONS: SystemTranslations = {
     habitsExplain:
       'Označi jednom dnevno kada popiješ 2L+ vode ili odspavaš 7h+ (reset u 00:00). Svakih 6 oznaka daje +1 Inteligenciju.',
     restTimerTitle: 'Tajmer Odmora',
-    restTimerMeta: (reduction, defSecs) =>
-      `60s baza − ${reduction}s Agilnost (${defSecs}s zadano)`,
-    restTimerExplain:
-      'Odbrojavanje odmora između serija (15s–180s). Svakih 5 Agilnosti skraćuje odmor za 1s; vibrira na 00:00.',
+    restPillCollapsed: (secs) => `Odmor (${secs}s)`,
+    restSkip: 'Preskoči',
+    restAgilityBuff: (reduction) => `Agilnost Bonus: -${reduction}s pauze`,
+    restVitalityRewardBadge: (claimed, max) =>
+      `Puni odmor: +2 VIT & +5 XP (${claimed}/${max} danas)`,
+    restVitalityMaxedBadge: (claimed, max) =>
+      `Dnevni bonus odmora završen (${claimed}/${max})`,
+    restMicroCopy:
+      'Odmor između serija. Veća Agilnost skraćuje pauzu; puni odmor jača Vitalnost.',
+    restCompleteTitle: 'Odmor Završen',
+    restCompleteReady: 'Vrijeme za sljedeću seriju!',
+    restCompleteRewarded: (xp) => `+2 VIT Napredak · +${xp} XP`,
     cardioModes: {
       running: 'Trčanje',
       jump_rope: 'Vijača',
@@ -1359,7 +1390,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
         code: 'VIT',
         name: 'Vitalnost',
         plainEffect: (ctx) =>
-          `Svakih 10 VIT = +1 Štit od Umora (maks ${ctx.maxShields}). Čuva streak ako propustiš 1 dan.`,
+          `Svakih 10 VIT = +1 Štit od Umora (maks ${ctx.maxShields}). Završi pune odmore (${ctx.vitProg}/${ctx.vitMax}) za +1 VIT.`,
       },
       sense: {
         code: 'SEN',
@@ -1801,6 +1832,10 @@ const BS_TRANSLATIONS: SystemTranslations = {
     evening: {
       title: 'Sistem Upozorenje: Quest Ističe u Ponoć',
       body: 'Završi preostale vježbe prije 00:00 da sačuvaš svoj streak.',
+    },
+    restDone: {
+      title: 'Sistem Obavijest: Odmor Završen',
+      body: 'Tajmer odmora je dostigao 00:00. Kreni sa sljedećom serijom!',
     },
   },
 };

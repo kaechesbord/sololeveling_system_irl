@@ -13,6 +13,7 @@ export const REMINDER_NOTIFICATION_IDS: Record<ReminderSchedule['id'], number> =
   evening: 3,
 };
 
+const REST_TIMER_NOTIFICATION_ID = 98;
 const TEST_NOTIFICATION_ID = 99;
 const ALL_REMINDER_IDS = [
   { id: REMINDER_NOTIFICATION_IDS.morning },
@@ -281,3 +282,92 @@ export async function dispatchPushNotification(options: {
     return false;
   }
 }
+
+export async function scheduleNativeRestNotification(options: {
+  fireAtMs: number;
+  title: string;
+  body: string;
+}): Promise<boolean> {
+  if (!Capacitor.isNativePlatform()) return false;
+
+  try {
+    const status = await LocalNotifications.checkPermissions();
+    if (status.display !== 'granted') return false;
+
+    await ensureNativeChannel();
+    await LocalNotifications.cancel({
+      notifications: [{ id: REST_TIMER_NOTIFICATION_ID }],
+    }).catch(() => {});
+
+    const fireAt = new Date(Math.max(Date.now() + 250, options.fireAtMs));
+
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: REST_TIMER_NOTIFICATION_ID,
+          title: options.title,
+          body: options.body,
+          channelId: NATIVE_CHANNEL_ID,
+          foreground: true,
+          schedule: {
+            at: fireAt,
+            allowWhileIdle: true,
+          },
+        },
+      ],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function cancelNativeRestNotification(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await LocalNotifications.cancel({
+      notifications: [{ id: REST_TIMER_NOTIFICATION_ID }],
+    });
+  } catch {
+    // Ignore cancel errors
+  }
+}
+
+export function playRestCompleteChime(): void {
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    navigator.vibrate([140, 70, 140]);
+  }
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const now = ctx.currentTime;
+
+    const playTone = (freq: number, startOffset: number, duration: number) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + startOffset);
+      gain.gain.setValueAtTime(0.001, now + startOffset);
+      gain.gain.exponentialRampToValueAtTime(0.14, now + startOffset + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + startOffset + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + startOffset);
+      osc.stop(now + startOffset + duration);
+    };
+
+    playTone(587.33, 0, 0.18); // D5
+    playTone(880.0, 0.14, 0.28); // A5
+
+    window.setTimeout(() => {
+      ctx.close().catch(() => {});
+    }, 600);
+  } catch {
+    // Ignore audio context autoplay/suspension restrictions
+  }
+}
+

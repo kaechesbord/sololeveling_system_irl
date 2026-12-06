@@ -13,6 +13,8 @@ export const BASE_STAT_VALUE = 10;
 export const STAT_POINTS_PER_LEVEL = 2;
 export const SENSE_PROGRESS_PER_STAT = 3;
 export const INTEL_PROGRESS_PER_STAT = 6;
+export const VITALITY_PROGRESS_PER_STAT = 6;
+export const MAX_DAILY_REST_REWARDS = 3;
 export const STRIDE_KM_PER_STEP = 0.00076; // ~76 cm average running/jogging stride
 
 export function stepsToKm(steps: number): number {
@@ -72,10 +74,10 @@ export function getAgilityEfficiencyBonus(agility: number): number {
   return Math.floor(Math.max(0, agility) / 5) * 0.02;
 }
 
-/** Agility: reduces default rest-timer countdowns by 1s per 5 Agility points (min 15s) */
+/** Agility: reduces default rest-timer countdowns by 1s per 5 Agility points (min 20s) */
 export function getRestTimerSeconds(agility: number, baseSeconds = 60): number {
   const reduction = Math.floor(Math.max(0, agility) / 5);
-  return Math.max(15, baseSeconds - reduction);
+  return Math.max(20, baseSeconds - reduction);
 }
 
 /** Vitality: Every 10 points grants +1 Max Fatigue Shield (starting at 1 shield at 10 VIT) */

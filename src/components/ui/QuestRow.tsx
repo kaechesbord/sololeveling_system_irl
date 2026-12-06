@@ -23,6 +23,8 @@ import { StatBar } from '@/src/components/ui/StatBar';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { TappableName } from '@/src/components/ui/TappableName';
+import { InlineRestTimerBar } from '@/src/components/ui/InlineRestTimerBar';
+import { RestTimerController } from '@/src/hooks/useRestTimer';
 
 interface QuestRowProps {
   slotProgress: SlotProgress;
@@ -34,6 +36,8 @@ interface QuestRowProps {
   language?: Language;
   icon: React.ReactNode;
   locked?: boolean;
+  restTimer?: RestTimerController;
+  restRewardsClaimed?: number;
   onLog: (slot: ExerciseSlot, delta: number) => void;
   onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
   onUpdateTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
@@ -50,6 +54,8 @@ export function QuestRow({
   language = 'en',
   icon,
   locked = false,
+  restTimer,
+  restRewardsClaimed = 0,
   onLog,
   onSetSlotValue,
   onUpdateTarget,
@@ -500,6 +506,17 @@ export function QuestRow({
             {t.quest.addBtn}
           </ActionButton>
         </form>
+      )}
+
+      {restTimer && (
+        <InlineRestTimerBar
+          slot={slotProgress.slot}
+          exerciseName={exText.name}
+          language={language}
+          locked={locked}
+          restRewardsClaimed={restRewardsClaimed}
+          timer={restTimer}
+        />
       )}
     </SystemCard>
   );

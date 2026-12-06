@@ -41,7 +41,9 @@ import {
   getTargetForVariant,
   getYesterdayDateKey,
   INTEL_PROGRESS_PER_STAT,
+  MAX_DAILY_REST_REWARDS,
   SENSE_PROGRESS_PER_STAT,
+  VITALITY_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
 import {
   dispatchPushNotification,
@@ -146,6 +148,7 @@ function createDailyQuestForDate(
     claimedXpAmount: 0,
     claimedGoldAmount: 0,
     senseRollAttempted: false,
+    restRewardsClaimed: 0,
   };
 }
 
@@ -184,6 +187,7 @@ function createInitialState(): SystemState {
       },
       senseProgress: 0,
       intelProgress: 0,
+      vitalityProgress: 0,
       currentStreak: 0,
       systemStones: 1,
       fatigueShields: {
@@ -336,6 +340,7 @@ function normalizeSystemState(raw: SystemState): SystemState {
       stats: migratedStats,
       senseProgress: raw.profile?.senseProgress ?? 0,
       intelProgress: raw.profile?.intelProgress ?? 0,
+      vitalityProgress: raw.profile?.vitalityProgress ?? 0,
       fatigueShields: migratedShields,
       systemStones: migratedShields.current,
       customTheme:
@@ -355,6 +360,7 @@ function normalizeSystemState(raw: SystemState): SystemState {
       variantLogs: raw.dailyQuest.variantLogs ?? {},
       claimedGoldAmount: raw.dailyQuest.claimedGoldAmount ?? 0,
       senseRollAttempted: raw.dailyQuest.senseRollAttempted ?? false,
+      restRewardsClaimed: raw.dailyQuest.restRewardsClaimed ?? 0,
     },
     dailyHabits: normalizedDailyHabits,
     hiddenQuest: raw.hiddenQuest ?? null,
@@ -1479,6 +1485,120 @@ export function useSystemState() {
       });
 
       if (habitAlert) pushAlert(habitAlert);
+    },
+    [pushAlert]
+  );
+
+  const completeRestInterval = useCallback(
+    (exerciseName: string, options?: { sendWebPush?: boolean }) => {
+      let restAlert: Omit<SystemAlert, 'id'> | null = null;
+      let notifCopy: { title: string; body: string } | null = null;
+
+      setState((prev) => {
+        const claimedCount = prev.dailyQuest.restRewardsClaimed ?? 0;
+        const canClaimReward = claimedCount < MAX_DAILY_REST_REWARDS;
+        const lang = prev.profile.language;
+        const isBs = lang === 'bs';
+        const t = getTranslations(lang);
+
+        if (!canClaimReward) {
+          restAlert = {
+            tone: 'info',
+            title: `${t.quest.restCompleteTitle} · ${exerciseName}`,
+            message: t.quest.restCompleteReady,
+          };
+          notifCopy = {
+            title: `${t.nativeNotifications.restDone.title} (${exerciseName})`,
+            body: t.quest.restCompleteReady,
+          };
+          return prev;
+        }
+
+        const xpBoostActive =
+          prev.activeEffects.xpBoostUntil !== null &&
+          prev.activeEffects.xpBoostUntil > Date.now();
+        const xpGain = 5 * (xpBoostActive ? 2 : 1);
+
+        let nextVitProgress = prev.profile.vitalityProgress + 2;
+        const oldVitStat = prev.profile.stats.vitality;
+        let nextVitStat = oldVitStat;
+        let gainedVit = false;
+
+        if (nextVitProgress >= VITALITY_PROGRESS_PER_STAT) {
+          nextVitProgress -= VITALITY_PROGRESS_PER_STAT;
+          nextVitStat += 1;
+          gainedVit = true;
+        }
+
+        const nextFatigue = { ...prev.profile.fatigueShields };
+        if (gainedVit) {
+          const oldMax = getMaxFatigueShields(oldVitStat);
+          const newMax = getMaxFatigueShields(nextVitStat);
+          if (newMax > oldMax) {
+            nextFatigue.current = Math.min(newMax, nextFatigue.current + (newMax - oldMax));
+          }
+        }
+
+        const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpGain);
+        let nextJobChange = prev.jobChangeState;
+        if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+          nextJobChange = { ...nextJobChange, status: 'available' };
+        }
+
+        const nextClaimed = claimedCount + 1;
+        const rewardMessage = isBs
+          ? `${t.quest.restCompleteReady} +2 Vitalnost (${nextVitProgress}/${VITALITY_PROGRESS_PER_STAT}) & +${xpGain} XP.${
+              gainedVit ? ' Dostignut cilj: +1 Vitalnost!' : ''
+            }${leveled.levelsGained > 0 ? ` Novi Nivo ${leveled.newLevel}!` : ''}`
+          : `${t.quest.restCompleteReady} +2 Vitality (${nextVitProgress}/${VITALITY_PROGRESS_PER_STAT}) & +${xpGain} XP.${
+              gainedVit ? ' Milestone reached: +1 Vitality!' : ''
+            }${leveled.levelsGained > 0 ? ` Level Up to ${leveled.newLevel}!` : ''}`;
+
+        restAlert = {
+          tone: 'success',
+          title: `${t.quest.restCompleteTitle} · ${exerciseName}`,
+          message: rewardMessage,
+        };
+        notifCopy = {
+          title: `${t.nativeNotifications.restDone.title} (${exerciseName})`,
+          body: rewardMessage,
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            level: leveled.newLevel,
+            currentXp: leveled.newXp,
+            totalXpEarned: prev.profile.totalXpEarned + xpGain,
+            statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+            stats: {
+              ...prev.profile.stats,
+              vitality: nextVitStat,
+            },
+            vitalityProgress: nextVitProgress,
+            fatigueShields: nextFatigue,
+            systemStones: nextFatigue.current,
+          },
+          dailyQuest: {
+            ...prev.dailyQuest,
+            restRewardsClaimed: nextClaimed,
+          },
+          jobChangeState: nextJobChange,
+        };
+      });
+
+      if (restAlert) {
+        pushAlert(restAlert);
+      }
+      if (options?.sendWebPush && notifCopy && !isNativeNotificationPlatform()) {
+        dispatchPushNotification({
+          title: (notifCopy as { title: string; body: string }).title,
+          body: (notifCopy as { title: string; body: string }).body,
+          tag: 'rest-timer-done',
+          urgent: true,
+        });
+      }
     },
     [pushAlert]
   );
@@ -2705,6 +2825,7 @@ export function useSystemState() {
     shuffleDailyRotation,
     claimDailyClear,
     checkInHabit,
+    completeRestInterval,
     scanForHiddenQuest,
     logHiddenQuest,
     dismissHiddenQuest,

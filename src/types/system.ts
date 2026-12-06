@@ -138,6 +138,7 @@ export interface DailyQuestState {
   claimedXpAmount: number;
   claimedGoldAmount?: number;
   senseRollAttempted?: boolean;
+  restRewardsClaimed?: number;
 }
 
 export interface PenaltyQuestState {
@@ -222,6 +223,7 @@ export interface HunterProfile {
   stats: HunterStats;
   senseProgress: number;
   intelProgress: number;
+  vitalityProgress: number;
   currentStreak: number;
   systemStones: number;
   fatigueShields: FatigueShieldsState;
