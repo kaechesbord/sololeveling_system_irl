@@ -41,10 +41,11 @@ import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 import { JumpRopeCard } from '@/src/components/ui/JumpRopeCard';
 import { TappableName } from '@/src/components/ui/TappableName';
-import { useRestTimer } from '@/src/hooks/useRestTimer';
+import { RestTimerController } from '@/src/hooks/useRestTimer';
 
 interface QuestScreenProps {
   state: SystemState;
+  restTimer: RestTimerController;
   onLogSlot: (slot: ExerciseSlot, delta: number) => void;
   onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
   onUpdateSlotTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
@@ -52,7 +53,6 @@ interface QuestScreenProps {
   onShuffleRotation: () => void;
   onClaimDailyClear: () => void;
   onCheckInHabit: (habit: 'hydration' | 'sleep') => void;
-  onCompleteRest: (exerciseName: string, options?: { sendWebPush?: boolean }) => void;
   onScanHiddenQuest: () => void;
   onLogHiddenQuest: (delta: number) => void;
   onDismissHiddenQuest: () => void;
@@ -124,6 +124,7 @@ function TargetExpiryCountdown({
 
 export function QuestScreen({
   state,
+  restTimer,
   onLogSlot,
   onSetSlotValue,
   onUpdateSlotTarget,
@@ -131,7 +132,6 @@ export function QuestScreen({
   onShuffleRotation,
   onClaimDailyClear,
   onCheckInHabit,
-  onCompleteRest,
   onScanHiddenQuest,
   onLogHiddenQuest,
   onDismissHiddenQuest,
@@ -159,11 +159,6 @@ export function QuestScreen({
   const t = getTranslations(language);
   const countdown = getCountdownToMidnight();
 
-  const restTimer = useRestTimer({
-    agility: profile.stats.agility,
-    language,
-    onCompleteRest,
-  });
   const restRewardsClaimed = dailyQuest.restRewardsClaimed ?? 0;
 
   const slotList = [

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { LocalNotifications } from '@capacitor/local-notifications';
 import {
   BlessedBoxReward,
   BossRaidState,
@@ -16,6 +17,7 @@ import {
   SlotProgress,
   StatKey,
   SystemAlert,
+  SystemSoundType,
   SystemState,
   ThemeMode,
   TitleId,
@@ -46,15 +48,21 @@ import {
   VITALITY_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
 import {
+  cancelNativeSuddenQuestNotification,
   dispatchPushNotification,
   getPushPermissionState,
+  getSoundTypeForReminder,
   isNativeNotificationPlatform,
+  playSystemSound,
   PushPermissionState,
   registerNotificationServiceWorker,
   requestPushPermission,
+  scheduleNativeSuddenQuestNotification,
   scheduleNativeTestNotification,
+  setMasterVolume,
   syncNativeDailyReminders,
   syncPushPermissionState,
+  unlockSystemAudio,
 } from '@/src/utils/notifications';
 import {
   NOTIFIED_STORAGE_KEY,
@@ -149,6 +157,8 @@ function createDailyQuestForDate(
     claimedGoldAmount: 0,
     senseRollAttempted: false,
     restRewardsClaimed: 0,
+    scheduledSuddenQuestAt: null,
+    scheduledSuddenQuestRolled: false,
   };
 }
 
@@ -200,6 +210,7 @@ function createInitialState(): SystemState {
       theme: 'dark',
       customTheme: 'system_blue',
       language: 'en',
+      masterVolume: 0.85,
       topInsetPx: 0,
       highscores: {
         longestStreak: 0,
@@ -348,6 +359,10 @@ function normalizeSystemState(raw: SystemState): SystemState {
           ? (raw.profile?.customTheme ?? 'system_blue')
           : 'system_blue',
       language: raw.profile?.language === 'bs' ? 'bs' : 'en',
+      masterVolume:
+        typeof raw.profile?.masterVolume === 'number' && Number.isFinite(raw.profile.masterVolume)
+          ? Math.max(0, Math.min(1, raw.profile.masterVolume))
+          : 0.85,
       topInsetPx: raw.profile?.topInsetPx ?? 0,
       customPresets: raw.profile?.customPresets ?? [],
       highscores: {
@@ -361,6 +376,8 @@ function normalizeSystemState(raw: SystemState): SystemState {
       claimedGoldAmount: raw.dailyQuest.claimedGoldAmount ?? 0,
       senseRollAttempted: raw.dailyQuest.senseRollAttempted ?? false,
       restRewardsClaimed: raw.dailyQuest.restRewardsClaimed ?? 0,
+      scheduledSuddenQuestAt: raw.dailyQuest.scheduledSuddenQuestAt ?? null,
+      scheduledSuddenQuestRolled: raw.dailyQuest.scheduledSuddenQuestRolled ?? false,
     },
     dailyHabits: normalizedDailyHabits,
     hiddenQuest: raw.hiddenQuest ?? null,
@@ -569,6 +586,19 @@ function loadInitialState(): { state: SystemState; initialAlert: SystemAlert | n
   }
 }
 
+function createHiddenQuestForDate(dateKey: string, now = Date.now()): HiddenQuestState {
+  const template =
+    HIDDEN_QUEST_TEMPLATES[Math.floor(Math.random() * HIDDEN_QUEST_TEMPLATES.length)];
+  return {
+    ...template,
+    id: `hq-${now}`,
+    dateKey,
+    completedValue: 0,
+    expiresAt: now + 15 * 60 * 1000,
+    status: 'active',
+  };
+}
+
 function maybeSpawnHiddenQuest(
   state: SystemState,
   forceAttempt = false
@@ -585,19 +615,7 @@ function maybeSpawnHiddenQuest(
     return { hiddenQuest: null, triggered: false };
   }
 
-  const template =
-    HIDDEN_QUEST_TEMPLATES[Math.floor(Math.random() * HIDDEN_QUEST_TEMPLATES.length)];
-  const now = Date.now();
-  const created: HiddenQuestState = {
-    ...template,
-    id: `hq-${now}`,
-    dateKey: state.dailyQuest.dateKey,
-    completedValue: 0,
-    expiresAt: now + 15 * 60 * 1000,
-    status: 'active',
-  };
-
-  return { hiddenQuest: created, triggered: true };
+  return { hiddenQuest: createHiddenQuestForDate(state.dailyQuest.dateKey), triggered: true };
 }
 
 export function useSystemState() {
@@ -610,10 +628,26 @@ export function useSystemState() {
     getPushPermissionState()
   );
   const [lastBlessedReward, setLastBlessedReward] = useState<BlessedBoxReward | null>(null);
+  const stateRef = useRef<SystemState>(state);
+  stateRef.current = state;
+
+  useEffect(() => {
+    setMasterVolume(state.profile.masterVolume);
+  }, [state.profile.masterVolume]);
 
   const pushAlert = useCallback((alert: Omit<SystemAlert, 'id'>) => {
     const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     setAlerts((prev) => [{ ...alert, id }, ...prev].slice(0, 3));
+    if (alert.soundType !== 'none') {
+      const resolvedSound: SystemSoundType =
+        alert.soundType ??
+        (alert.tone === 'warning'
+          ? 'urgent_warning'
+          : alert.tone === 'success'
+            ? 'quest_complete'
+            : 'banner_ping');
+      playSystemSound(resolvedSound);
+    }
   }, []);
 
   const dismissAlert = useCallback((id: string) => {
@@ -726,6 +760,177 @@ export function useSystemState() {
     savePersistentItem(STORAGE_KEY, JSON.stringify(snapshot));
   }, [state]);
 
+  // Schedule a daily background Sudden Quest encounter when notifications are enabled
+  useEffect(() => {
+    const now = Date.now();
+    const stealthPaused =
+      state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > now;
+
+    if (
+      stealthPaused ||
+      state.hiddenQuest ||
+      state.dailyQuest.senseRollAttempted ||
+      state.dailyQuest.dailyClearClaimed
+    ) {
+      if (isNativeNotificationPlatform()) {
+        cancelNativeSuddenQuestNotification();
+      }
+      return;
+    }
+
+    if (pushPermission !== 'granted') return;
+
+    if (!state.dailyQuest.scheduledSuddenQuestRolled) {
+      const chance = getHiddenQuestChance(state.profile.stats.sense, state.titles.equipped);
+      const nowDate = new Date(now);
+      const endOfDayCap = new Date(nowDate);
+      endOfDayCap.setHours(21, 30, 0, 0);
+
+      let targetAt: number | null = null;
+      if (Math.random() <= chance && now < endOfDayCap.getTime() - 15 * 60 * 1000) {
+        const minDelayMs = 25 * 60 * 1000;
+        const maxDelayMs = Math.max(minDelayMs, Math.min(110 * 60 * 1000, endOfDayCap.getTime() - now));
+        const delayMs = minDelayMs + Math.floor(Math.random() * Math.max(1, maxDelayMs - minDelayMs));
+        targetAt = now + delayMs;
+      }
+
+      setState((prev) => {
+        if (prev.dailyQuest.scheduledSuddenQuestRolled) return prev;
+        return {
+          ...prev,
+          dailyQuest: {
+            ...prev.dailyQuest,
+            scheduledSuddenQuestRolled: true,
+            scheduledSuddenQuestAt: targetAt,
+          },
+        };
+      });
+
+      if (targetAt && isNativeNotificationPlatform()) {
+        const t = getTranslations(state.profile.language);
+        scheduleNativeSuddenQuestNotification({
+          fireAtMs: targetAt,
+          title: t.nativeNotifications.suddenQuest.title,
+          body: t.nativeNotifications.suddenQuest.body,
+        });
+      }
+      return;
+    }
+
+    if (
+      state.dailyQuest.scheduledSuddenQuestAt &&
+      state.dailyQuest.scheduledSuddenQuestAt > now &&
+      isNativeNotificationPlatform()
+    ) {
+      const t = getTranslations(state.profile.language);
+      scheduleNativeSuddenQuestNotification({
+        fireAtMs: state.dailyQuest.scheduledSuddenQuestAt,
+        title: t.nativeNotifications.suddenQuest.title,
+        body: t.nativeNotifications.suddenQuest.body,
+      });
+    }
+  }, [
+    pushPermission,
+    state.activeEffects.stealthUntil,
+    state.dailyQuest.dailyClearClaimed,
+    state.dailyQuest.dateKey,
+    state.dailyQuest.scheduledSuddenQuestAt,
+    state.dailyQuest.scheduledSuddenQuestRolled,
+    state.dailyQuest.senseRollAttempted,
+    state.hiddenQuest,
+    state.profile.language,
+    state.profile.stats.sense,
+    state.titles.equipped,
+  ]);
+
+  const checkScheduledSuddenQuestArrival = useCallback(() => {
+    const curr = stateRef.current;
+    const nowMs = Date.now();
+    const sched = curr.dailyQuest.scheduledSuddenQuestAt;
+    if (!sched || nowMs < sched || curr.hiddenQuest || curr.dailyQuest.senseRollAttempted) {
+      return;
+    }
+
+    if (nowMs - sched > 4 * 60 * 60 * 1000) {
+      setState((prev) => ({
+        ...prev,
+        dailyQuest: { ...prev.dailyQuest, scheduledSuddenQuestAt: null },
+      }));
+      return;
+    }
+
+    const created = createHiddenQuestForDate(curr.dailyQuest.dateKey, nowMs);
+    const wasScheduledRecently = nowMs - sched < 120000;
+    const isBs = curr.profile.language === 'bs';
+    const title = isBs ? 'Iznenadni Quest Otkriven (Percepcija)' : 'Sudden Quest Arrived!';
+    const message = isBs
+      ? `${created.title}: Završi ${created.targetValue} ${created.unit} za 15 minuta.`
+      : `${created.title}: Complete ${created.targetValue} ${created.unit} within 15 minutes.`;
+
+    setState((prev) => {
+      if (prev.hiddenQuest || prev.dailyQuest.senseRollAttempted) return prev;
+      return {
+        ...prev,
+        dailyQuest: {
+          ...prev.dailyQuest,
+          senseRollAttempted: true,
+          scheduledSuddenQuestAt: null,
+        },
+        hiddenQuest: created,
+      };
+    });
+
+    playSystemSound('sudden_quest');
+    pushAlert({ tone: 'info', title, message, soundType: 'none' });
+    if (!isNativeNotificationPlatform() && wasScheduledRecently) {
+      dispatchPushNotification({
+        title,
+        body: message,
+        tag: 'sudden-quest',
+        urgent: true,
+        soundType: 'sudden_quest',
+      });
+    }
+  }, [pushAlert]);
+
+  // Spawn Sudden Quest immediately when arrival time passes, app foregrounds, or notification arrives/taps
+  useEffect(() => {
+    checkScheduledSuddenQuestArrival();
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        checkScheduledSuddenQuestArrival();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    const listenerHandles: Array<{ remove: () => Promise<void> }> = [];
+    if (isNativeNotificationPlatform()) {
+      LocalNotifications.addListener('localNotificationReceived', (notification) => {
+        if (notification?.extra?.type === 'sudden_quest' || notification?.id === 97) {
+          checkScheduledSuddenQuestArrival();
+        }
+      })
+        .then((handle) => listenerHandles.push(handle))
+        .catch(() => {});
+
+      LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+        if (event.notification?.extra?.type === 'sudden_quest' || event.notification?.id === 97) {
+          checkScheduledSuddenQuestArrival();
+        }
+      })
+        .then((handle) => listenerHandles.push(handle))
+        .catch(() => {});
+    }
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      listenerHandles.forEach((handle) => {
+        handle.remove().catch(() => {});
+      });
+    };
+  }, [checkScheduledSuddenQuestArrival]);
+
   useEffect(() => {
     const timer = window.setInterval(() => {
       const now = new Date();
@@ -784,11 +989,15 @@ export function useSystemState() {
               nextState.activeEffects.stealthUntil !== null &&
               nextState.activeEffects.stealthUntil > nowMs;
             if (!stealthPaused) {
+              const soundType: SystemSoundType =
+                rolloverAlert.tone === 'warning' ? 'urgent_warning' : 'banner_ping';
+              playSystemSound(soundType);
               dispatchPushNotification({
                 title: rolloverAlert.title,
                 body: rolloverAlert.message,
                 tag: `rollover-${today}`,
                 urgent: rolloverAlert.tone === 'warning',
+                soundType,
               });
             }
           }
@@ -797,6 +1006,8 @@ export function useSystemState() {
 
         return changed ? updated : prev;
       });
+
+      checkScheduledSuddenQuestArrival();
 
       const stealthPaused =
         state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > nowMs;
@@ -855,12 +1066,14 @@ export function useSystemState() {
                 : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
         }
 
-        pushAlert({ tone: urgent ? 'warning' : 'info', title, message });
+        const reminderSound = getSoundTypeForReminder(reminder.id);
+        pushAlert({ tone: urgent ? 'warning' : 'info', title, message, soundType: reminderSound });
         dispatchPushNotification({
           title,
           body: message,
           tag: `reminder-${reminder.id}`,
           urgent,
+          soundType: reminderSound,
         });
       });
     }, 15000);
@@ -877,6 +1090,7 @@ export function useSystemState() {
     (slot: ExerciseSlot, computeTargetValue: (currentCompleted: number) => number) => {
       let gainedLevelAlert: Omit<SystemAlert, 'id'> | null = null;
       let hiddenQuestAlert: Omit<SystemAlert, 'id'> | null = null;
+      let slotCompletedNoLevelUp = false;
 
       setState((prev) => {
         if (prev.dailyQuest.dailyClearClaimed) return prev;
@@ -964,25 +1178,34 @@ export function useSystemState() {
           if (leveled.levelsGained > 0) {
             gainedLevelAlert = {
               tone: 'success',
+              soundType: 'level_up',
               title: isBs ? `Novi Nivo · Nivo ${leveled.newLevel}` : `Level Up · Level ${leveled.newLevel}`,
               message: isBs
                 ? `Osvojeno +${leveled.statPointsGained} Stat Poena. Rasporedi ih u Statusu.`
                 : `Earned +${leveled.statPointsGained} Stat Points. Allocate them in Status.`,
             };
+          } else if (
+            currentSlot.variantId !== 'running' &&
+            currentSlot.variantId !== 'jump_rope'
+          ) {
+            slotCompletedNoLevelUp = true;
           }
         }
 
         // Roll once per day via Sense for a Sudden Hidden Quest
         let nextHiddenQuest = prev.hiddenQuest;
         let senseRollAttempted = prev.dailyQuest.senseRollAttempted;
+        let nextScheduledSuddenAt = prev.dailyQuest.scheduledSuddenQuestAt ?? null;
         if (!senseRollAttempted && actualDiff > 0) {
           senseRollAttempted = true;
+          nextScheduledSuddenAt = null;
           const rolled = maybeSpawnHiddenQuest(prev, false);
           if (rolled.triggered && rolled.hiddenQuest) {
             nextHiddenQuest = rolled.hiddenQuest;
             const isBs = prev.profile.language === 'bs';
             hiddenQuestAlert = {
               tone: 'info',
+              soundType: 'none',
               title: isBs ? 'Iznenadni Quest Otkriven (Percepcija)' : 'Sudden Quest Detected (Sense)',
               message: isBs
                 ? `${rolled.hiddenQuest.title}: Završi ${rolled.hiddenQuest.targetValue} ${rolled.hiddenQuest.unit} za 15 minuta.`
@@ -999,14 +1222,31 @@ export function useSystemState() {
             slots: updatedSlots,
             variantLogs: updatedVariantLogs,
             senseRollAttempted,
+            scheduledSuddenQuestAt: nextScheduledSuddenAt,
           },
           hiddenQuest: nextHiddenQuest,
           jobChangeState: nextJobChange,
         };
       });
 
-      if (gainedLevelAlert) pushAlert(gainedLevelAlert);
-      if (hiddenQuestAlert) pushAlert(hiddenQuestAlert);
+      if (gainedLevelAlert) {
+        pushAlert(gainedLevelAlert);
+      } else if (slotCompletedNoLevelUp) {
+        playSystemSound('quest_complete');
+      }
+      if (hiddenQuestAlert) {
+        const sqAlert = hiddenQuestAlert as Omit<SystemAlert, 'id'>;
+        playSystemSound('sudden_quest');
+        cancelNativeSuddenQuestNotification();
+        pushAlert(sqAlert);
+        dispatchPushNotification({
+          title: sqAlert.title,
+          body: sqAlert.message,
+          tag: 'sudden-quest',
+          urgent: true,
+          soundType: 'sudden_quest',
+        });
+      }
     },
     [pushAlert]
   );
@@ -1399,7 +1639,8 @@ export function useSystemState() {
     });
 
     if (outcomeAlert) {
-      pushAlert(outcomeAlert);
+      playSystemSound('level_up');
+      pushAlert({ ...(outcomeAlert as Omit<SystemAlert, 'id'>), soundType: 'none' });
     }
   }, [pushAlert]);
 
@@ -1440,6 +1681,7 @@ export function useSystemState() {
         const isBs = prev.profile.language === 'bs';
         habitAlert = {
           tone: 'success',
+          soundType: gainedIntel ? 'stat_levelup' : 'quest_complete',
           title: isBs
             ? habit === 'hydration'
               ? 'Dnevna Voda Zabilježena'
@@ -1504,6 +1746,7 @@ export function useSystemState() {
         if (!canClaimReward) {
           restAlert = {
             tone: 'info',
+            soundType: 'none',
             title: `${t.quest.restCompleteTitle} · ${exerciseName}`,
             message: t.quest.restCompleteReady,
           };
@@ -1556,6 +1799,7 @@ export function useSystemState() {
 
         restAlert = {
           tone: 'success',
+          soundType: 'none',
           title: `${t.quest.restCompleteTitle} · ${exerciseName}`,
           message: rewardMessage,
         };
@@ -1597,6 +1841,7 @@ export function useSystemState() {
           body: (notifCopy as { title: string; body: string }).body,
           tag: 'rest-timer-done',
           urgent: true,
+          soundType: 'rest_done',
         });
       }
     },
@@ -1605,6 +1850,7 @@ export function useSystemState() {
 
   const scanForHiddenQuest = useCallback(() => {
     let resultAlert: Omit<SystemAlert, 'id'> | null = null;
+    let triggeredQuest = false;
 
     setState((prev) => {
       if (prev.hiddenQuest || prev.dailyQuest.senseRollAttempted) return prev;
@@ -1612,6 +1858,7 @@ export function useSystemState() {
 
       const isBs = prev.profile.language === 'bs';
       if (rolled.triggered && rolled.hiddenQuest) {
+        triggeredQuest = true;
         resultAlert = {
           tone: 'success',
           title: isBs ? 'Iznenadni Quest Pokrenut!' : 'Sudden Quest Triggered!',
@@ -1634,12 +1881,27 @@ export function useSystemState() {
         dailyQuest: {
           ...prev.dailyQuest,
           senseRollAttempted: true,
+          scheduledSuddenQuestAt: null,
         },
         hiddenQuest: rolled.hiddenQuest,
       };
     });
 
-    if (resultAlert) pushAlert(resultAlert);
+    if (triggeredQuest && resultAlert) {
+      const sqAlert = resultAlert as Omit<SystemAlert, 'id'>;
+      playSystemSound('sudden_quest');
+      cancelNativeSuddenQuestNotification();
+      pushAlert({ ...sqAlert, soundType: 'none' });
+      dispatchPushNotification({
+        title: sqAlert.title,
+        body: sqAlert.message,
+        tag: 'sudden-quest',
+        urgent: true,
+        soundType: 'sudden_quest',
+      });
+    } else if (resultAlert) {
+      pushAlert(resultAlert);
+    }
   }, [pushAlert]);
 
   const logHiddenQuest = useCallback(
@@ -1792,8 +2054,10 @@ export function useSystemState() {
   );
 
   const allocateStat = useCallback((statKey: StatKey) => {
+    let didAllocate = false;
     setState((prev) => {
       if (prev.profile.statPointsAvailable <= 0) return prev;
+      didAllocate = true;
       const oldVit = prev.profile.stats.vitality;
       const newVal = prev.profile.stats[statKey] + 1;
       const nextStats = {
@@ -1821,6 +2085,9 @@ export function useSystemState() {
         },
       };
     });
+    if (didAllocate) {
+      playSystemSound('stat_levelup');
+    }
   }, []);
 
   // --- Shop & Inventory Actions ---
@@ -2031,6 +2298,7 @@ export function useSystemState() {
           prev.profile.reminders.map((r) => ({ ...r, enabled: false })),
           prev.profile.language
         );
+        cancelNativeSuddenQuestNotification();
       }
 
       const isBs = prev.profile.language === 'bs';
@@ -2180,6 +2448,7 @@ export function useSystemState() {
     });
 
     if (rewardOutcome) {
+      playSystemSound('quest_complete');
       setLastBlessedReward(rewardOutcome);
     }
   }, []);
@@ -2271,7 +2540,10 @@ export function useSystemState() {
       };
     });
 
-    if (outcomeAlert) pushAlert(outcomeAlert);
+    if (outcomeAlert) {
+      playSystemSound('level_up');
+      pushAlert({ ...(outcomeAlert as Omit<SystemAlert, 'id'>), soundType: 'none' });
+    }
   }, [pushAlert]);
 
   // --- Titles, Job Change Quest & Custom Presets ---
@@ -2596,6 +2868,15 @@ export function useSystemState() {
     [pushAlert]
   );
 
+  const setMasterVolumeSetting = useCallback((volume: number) => {
+    const clamped = Math.max(0, Math.min(1, Number(volume.toFixed(2))));
+    setMasterVolume(clamped);
+    setState((prev) => ({
+      ...prev,
+      profile: { ...prev.profile, masterVolume: clamped },
+    }));
+  }, []);
+
   const setTopInsetPx = useCallback((topInsetPx: number) => {
     setState((prev) => ({
       ...prev,
@@ -2698,6 +2979,8 @@ export function useSystemState() {
               : `Warning: ${countdown.hoursRemainingDecimal} hours left before Daily Quest expiration.`;
       }
 
+      const soundType = getSoundTypeForReminder(id);
+
       if (isNativeNotificationPlatform()) {
         let perm = await syncPushPermissionState();
         if (perm !== 'granted') {
@@ -2710,13 +2993,14 @@ export function useSystemState() {
             title,
             body: message,
             delayMs: 3500,
+            soundType,
           });
           pushAlert({
             tone,
             title: isBs ? `${title} Zakazan` : `${title} Scheduled`,
             message: isBs
-              ? 'Testna push obavijest stiže za 3.5 sekunde. Možeš zaključati ekran.'
-              : 'Native push test scheduled for 3.5 seconds from now. You can minimize or lock the screen.',
+              ? 'Testna push obavijest sa posebnim zvukom stiže za 3.5 sekunde. Možeš zaključati ekran.'
+              : 'Native push test with its dedicated sound scheduled for 3.5s. You can lock the screen.',
           });
         } else {
           pushAlert({
@@ -2730,7 +3014,7 @@ export function useSystemState() {
         return;
       }
 
-      pushAlert({ tone, title, message });
+      pushAlert({ tone, title, message, soundType });
 
       let perm = getPushPermissionState();
       if (perm === 'default') {
@@ -2743,11 +3027,84 @@ export function useSystemState() {
           body: message,
           tag: `system-preview-${id}`,
           urgent: tone === 'warning',
+          soundType,
         });
       }
     },
     [pushAlert, state.dailyQuest.slots, state.profile.language]
   );
+
+  const previewSoundProfile = useCallback((soundType: SystemSoundType) => {
+    void unlockSystemAudio().then(() => {
+      playSystemSound(soundType);
+    });
+  }, []);
+
+  const sendSuddenQuestPushTest = useCallback(async () => {
+    const lang = state.profile.language;
+    const isBs = lang === 'bs';
+    const copy = getTranslations(lang).nativeNotifications.suddenQuest;
+
+    if (isNativeNotificationPlatform()) {
+      let perm = await syncPushPermissionState();
+      if (perm !== 'granted') {
+        perm = await requestPushPermission();
+        setPushPermission(perm);
+      }
+
+      if (perm === 'granted') {
+        await scheduleNativeTestNotification({
+          title: copy.title,
+          body: copy.body,
+          delayMs: 3500,
+          soundType: 'sudden_quest',
+        });
+        pushAlert({
+          tone: 'info',
+          title: isBs ? 'Test Iznenadnog Questa Zakazan' : 'Sudden Quest Test Armed',
+          message: isBs
+            ? 'Iznenadni Quest zvuk i obavijest stižu za 3.5s. Možeš zaključati ekran.'
+            : 'Sudden Quest alert with its distinct sound arrives in 3.5s. You can lock your screen now.',
+        });
+      } else {
+        pushAlert({
+          tone: 'warning',
+          title: isBs ? 'Dozvola za Obavijesti Odbijena' : 'Notification Permission Denied',
+          message: isBs
+            ? 'Odobri obavijesti u postavkama mobitela za testiranje.'
+            : 'Grant notification permission in Android settings to test native push alerts.',
+        });
+      }
+      return;
+    }
+
+    let perm = getPushPermissionState();
+    if (perm === 'default') {
+      perm = await requestPushPermission();
+      setPushPermission(perm);
+    }
+
+    pushAlert({
+      tone: 'info',
+      title: isBs ? 'Test Iznenadnog Questa (3.5s)' : 'Sudden Quest Alert in 3.5s',
+      message: isBs
+        ? 'Zvuk i obavijest za Iznenadni Quest aktiviraju se za 3.5 sekunde.'
+        : 'Sudden Quest chime and alert notification will fire in 3.5 seconds.',
+    });
+
+    window.setTimeout(() => {
+      playSystemSound('sudden_quest');
+      if (perm === 'granted') {
+        dispatchPushNotification({
+          title: copy.title,
+          body: copy.body,
+          tag: 'sudden-quest-test',
+          urgent: true,
+          soundType: 'sudden_quest',
+        });
+      }
+    }, 3500);
+  }, [pushAlert, state.profile.language]);
 
   const toggleSimulatedEveningWarning = useCallback(() => {
     setState((prev) => ({
@@ -2791,12 +3148,14 @@ export function useSystemState() {
 
   const resetSystemProfile = useCallback(() => {
     const fresh = createInitialState();
+    cancelNativeSuddenQuestNotification();
     setState((prev) => ({
       ...fresh,
       profile: {
         ...fresh.profile,
         theme: prev.profile.theme,
         language: prev.profile.language,
+        masterVolume: prev.profile.masterVolume,
       },
     }));
     const isBs = state.profile.language === 'bs';
@@ -2850,12 +3209,15 @@ export function useSystemState() {
     setDifficulty,
     setTheme,
     setLanguage,
+    setMasterVolumeSetting,
     restoreBackupState,
     setTopInsetPx,
     updateHunterName,
     toggleFriend,
     updateReminder,
     previewReminder,
+    previewSoundProfile,
+    sendSuddenQuestPushTest,
     toggleSimulatedEveningWarning,
     simulateDayRollover,
     resetSystemProfile,

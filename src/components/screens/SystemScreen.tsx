@@ -14,12 +14,15 @@ import {
   Sun,
   TerminalSquare,
   Trash2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import {
   CustomThemeMode,
   DifficultyMode,
   Language,
   ReminderSchedule,
+  SystemSoundType,
   SystemState,
   ThemeMode,
 } from '@/src/types/system';
@@ -46,6 +49,9 @@ interface SystemScreenProps {
     patch: Partial<ReminderSchedule>
   ) => void;
   onPreviewReminder: (id: ReminderSchedule['id']) => void;
+  onPreviewSound: (soundType: SystemSoundType) => void;
+  onSetMasterVolume: (volume: number) => void;
+  onTestSuddenQuestPush: () => void;
   onSetDifficulty: (mode: DifficultyMode) => void;
   onToggleKneePushups: () => void;
   onSetPreferPlankOverRun: (preferPlank: boolean) => void;
@@ -68,6 +74,9 @@ export function SystemScreen({
   onEnablePush,
   onUpdateReminder,
   onPreviewReminder,
+  onPreviewSound,
+  onSetMasterVolume,
+  onTestSuddenQuestPush,
   onSetDifficulty,
   onToggleKneePushups,
   onSetPreferPlankOverRun,
@@ -87,6 +96,11 @@ export function SystemScreen({
   const [presetName, setPresetName] = useState('');
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const { profile, dailyQuest, activeEffects, jobChangeState, simulatedEveningWarning } = state;
+  const currentVolume = profile.masterVolume ?? 0.85;
+  const volumePct = Math.round(currentVolume * 100);
+  const [lastNonZeroVolume, setLastNonZeroVolume] = useState<number>(() =>
+    currentVolume > 0 ? currentVolume : 0.85
+  );
 
   const language = profile.language;
   const t = getTranslations(language);
@@ -297,6 +311,124 @@ export function SystemScreen({
               </div>
             );
           })}
+        </div>
+
+        {/* Master Volume Control & Distinct Notification Sound Profiles */}
+        <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-white/[0.08] space-y-3.5">
+          <div className="p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
+                  {volumePct === 0 ? (
+                    <VolumeX size={15} strokeWidth={1.75} className="text-slate-400" />
+                  ) : (
+                    <Volume2 size={15} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+                  )}
+                  <span>{t.system.masterVolumeTitle}</span>
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {t.system.masterVolumeDesc}
+                </p>
+              </div>
+
+              <span className="text-[13px] font-mono-tabular font-bold text-[var(--sys-accent-text)] shrink-0">
+                {volumePct === 0 ? t.system.mutedLabel : `${volumePct}%`}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <input
+                type="range"
+                min={0}
+                max={100}
+                step={5}
+                value={volumePct}
+                aria-label={t.system.masterVolumeTitle}
+                onChange={(e) => {
+                  const next = Number(e.target.value) / 100;
+                  if (next > 0) setLastNonZeroVolume(next);
+                  onSetMasterVolume(next);
+                }}
+                onPointerUp={() => {
+                  if (currentVolume > 0) {
+                    onPreviewSound('banner_ping');
+                  }
+                }}
+                onKeyUp={() => {
+                  if (currentVolume > 0) {
+                    onPreviewSound('banner_ping');
+                  }
+                }}
+                className="flex-1 h-2 accent-[var(--sys-accent)] cursor-pointer"
+              />
+              <ActionButton
+                size="sm"
+                variant={volumePct === 0 ? 'primary' : 'secondary'}
+                onClick={() => {
+                  if (volumePct === 0) {
+                    const restored = lastNonZeroVolume > 0 ? lastNonZeroVolume : 0.85;
+                    onSetMasterVolume(restored);
+                    window.setTimeout(() => onPreviewSound('banner_ping'), 20);
+                  } else {
+                    setLastNonZeroVolume(currentVolume);
+                    onSetMasterVolume(0);
+                  }
+                }}
+              >
+                {volumePct === 0 ? t.system.unmuteBtn : t.system.muteBtn}
+              </ActionButton>
+            </div>
+          </div>
+
+          <div>
+            <div className="flex items-center gap-1.5 text-[13px] font-semibold text-slate-900 dark:text-white">
+              <Volume2 size={15} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+              <span>{t.system.soundProfilesTitle}</span>
+            </div>
+            <p className="text-[11.5px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {t.system.soundProfilesDesc}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                'banner_ping',
+                'quest_reminder',
+                'quest_complete',
+                'stat_levelup',
+                'rest_done',
+                'sudden_quest',
+                'level_up',
+                'urgent_warning',
+                'pocket_milestone',
+                'pocket_goal',
+              ] as SystemSoundType[]
+            ).map((soundType) => (
+              <button
+                key={soundType}
+                type="button"
+                onClick={() => onPreviewSound(soundType)}
+                className="min-h-[34px] px-2.5 py-1 rounded-[4px] border border-slate-200 dark:border-white/[0.08] bg-slate-50 dark:bg-[#0B101B] hover:border-[var(--sys-accent)] text-[11.5px] font-semibold text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+              >
+                <Volume2 size={12} strokeWidth={2} className="text-[var(--sys-accent-text)]" />
+                <span>{t.system.soundLabels[soundType]}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 flex-1 min-w-[200px]">
+              {t.system.soundFormatHint}
+            </p>
+            <ActionButton
+              size="sm"
+              variant="secondary"
+              onClick={onTestSuddenQuestPush}
+            >
+              {t.system.soundTestSuddenBtn}
+            </ActionButton>
+          </div>
         </div>
       </SystemCard>
 

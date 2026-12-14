@@ -44,6 +44,20 @@ export type ThemeMode = 'dark' | 'light';
 export type CustomThemeMode = 'system_blue' | 'shadow_monarch';
 export type Language = 'en' | 'bs';
 
+export type SystemSoundType =
+  | 'quest_reminder'
+  | 'urgent_warning'
+  | 'rest_done'
+  | 'sudden_quest'
+  | 'level_up'
+  | 'banner_ping'
+  | 'quest_complete'
+  | 'stat_levelup'
+  | 'pocket_rest'
+  | 'pocket_resume'
+  | 'pocket_milestone'
+  | 'pocket_goal';
+
 export type TabId = 'quest' | 'status' | 'shop' | 'rankings' | 'system';
 
 export type TitleId =
@@ -139,6 +153,8 @@ export interface DailyQuestState {
   claimedGoldAmount?: number;
   senseRollAttempted?: boolean;
   restRewardsClaimed?: number;
+  scheduledSuddenQuestAt?: number | null;
+  scheduledSuddenQuestRolled?: boolean;
 }
 
 export interface PenaltyQuestState {
@@ -233,6 +249,7 @@ export interface HunterProfile {
   theme: ThemeMode;
   customTheme: CustomThemeMode;
   language: Language;
+  masterVolume: number;
   topInsetPx: number;
   highscores: Highscores;
   reminders: ReminderSchedule[];
@@ -281,4 +298,5 @@ export interface SystemAlert {
   tone: 'info' | 'warning' | 'success';
   title: string;
   message: string;
+  soundType?: SystemSoundType | 'none';
 }

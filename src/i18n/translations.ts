@@ -7,6 +7,7 @@ import {
   ReminderSchedule,
   ShopItemId,
   StatKey,
+  SystemSoundType,
   TabId,
   TitleId,
 } from '@/src/types/system';
@@ -156,26 +157,25 @@ export interface SystemTranslations {
     ringLabel: string;
     kmEstimated: (done: string, target: string) => string;
     pocketGuide: string;
-    motionSignal: string;
-    session: string;
-    time: string;
-    cadence: string;
+    milestoneRule: string;
+    activeHeader: string;
+    trackingMotion: string;
+    autoResting: string;
+    wakeLockOn: string;
+    nativeBgActive: string;
+    touchLockedHint: string;
     spmUnit: string;
-    sensorMode: string;
-    cadenceMode: string;
-    sensitivityOptions: {
-      walk: string;
-      balanced: string;
-      run: string;
-    };
-    paceOptions: {
-      walk: string;
-      jog: string;
-      run: string;
-    };
     startBtn: string;
+    finishWorkoutBtn: string;
+    summaryTitle: string;
+    totalSteps: string;
+    estimatedDistance: string;
+    activeTime: string;
+    restTime: string;
+    restPauses: string;
+    avgPace: string;
+    summaryDoneBtn: string;
     status: {
-      cadence: (spm: number) => string;
       denied: string;
       unsupported: string;
       nativeActive: string;
@@ -190,13 +190,23 @@ export interface SystemTranslations {
     lowerLoggedLabel: string;
     ringLabel: string;
     pocketGuide: string;
-    impulseSignal: string;
-    session: string;
-    time: string;
-    cadence: string;
+    milestoneRule: string;
+    activeHeader: string;
+    trackingMotion: string;
+    autoResting: string;
+    wakeLockOn: string;
+    nativeBgActive: string;
+    touchLockedHint: string;
     jpmUnit: string;
-    vibrateRule: string;
     startBtn: string;
+    finishWorkoutBtn: string;
+    summaryTitle: string;
+    totalJumps: string;
+    activeTime: string;
+    restTime: string;
+    restPauses: string;
+    avgPace: string;
+    summaryDoneBtn: string;
     status: {
       denied: string;
       unsupported: string;
@@ -367,6 +377,16 @@ export interface SystemTranslations {
       middayRemaining: (count: number) => string;
       evening: string;
     };
+    masterVolumeTitle: string;
+    masterVolumeDesc: string;
+    muteBtn: string;
+    unmuteBtn: string;
+    mutedLabel: string;
+    soundProfilesTitle: string;
+    soundProfilesDesc: string;
+    soundTestSuddenBtn: string;
+    soundFormatHint: string;
+    soundLabels: Record<SystemSoundType, string>;
   };
   backup: {
     title: string;
@@ -425,6 +445,7 @@ export interface SystemTranslations {
   titles: Record<TitleId, TitleTextEntry>;
   nativeNotifications: Record<ReminderSchedule['id'], { title: string; body: string }> & {
     restDone: { title: string; body: string };
+    suddenQuest: { title: string; body: string };
   };
 }
 
@@ -591,33 +612,33 @@ const EN_TRANSLATIONS: SystemTranslations = {
     ringLabel: 'Steps',
     kmEstimated: (done, target) => `${done} / ${target} km estimated`,
     pocketGuide:
-      'Put phone in front pocket and press Start. Counts steps even with the screen locked.',
-    motionSignal: 'Step Signal',
-    session: 'Session',
-    time: 'Time',
-    cadence: 'Pace',
+      'Put phone in front pocket and press Start. Tracks steps & auto-rests in the background.',
+    milestoneRule: 'Vibrates & chimes at 25%, 50%, 75% & 100% of goal',
+    activeHeader: 'SYSTEM ACTIVE // POCKET SENSOR ENGAGED',
+    trackingMotion: 'Tracking Motion',
+    autoResting: 'Auto-Resting (Paused)',
+    wakeLockOn: 'Screen Wake Lock Active',
+    nativeBgActive: 'Background Service Active',
+    touchLockedHint:
+      'Live counters hidden to save battery and prevent accidental pocket touches.',
     spmUnit: 'spm',
-    sensorMode: 'Pocket Sensor',
-    cadenceMode: 'Metronome Pace',
-    sensitivityOptions: {
-      walk: 'Walk',
-      balanced: 'Balanced',
-      run: 'Run',
-    },
-    paceOptions: {
-      walk: 'Walk 110',
-      jog: 'Jog 150',
-      run: 'Run 175',
-    },
-    startBtn: 'Start Pedometer',
+    startBtn: 'Start Pocket Pedometer',
+    finishWorkoutBtn: 'Stop / Finish Workout',
+    summaryTitle: 'Run Complete · Session Summary',
+    totalSteps: 'Session Steps',
+    estimatedDistance: 'Distance',
+    activeTime: 'Active Time',
+    restTime: 'Rest Time',
+    restPauses: 'Rest Pauses',
+    avgPace: 'Avg Pace',
+    summaryDoneBtn: 'Done',
     status: {
-      cadence: (spm) => `Counting at ${spm} steps/min`,
       denied: 'Allow Physical Activity permission',
-      unsupported: 'No step sensor · Use Metronome Pace',
+      unsupported: 'No step sensor · Use quick step buttons below',
       nativeActive: 'Tracking · Safe to lock screen',
       nativeIdle: 'Pocket ready · Counts with screen off',
       webConfirmed: 'Sensor active',
-      webReady: 'Ready to count steps',
+      webReady: 'Unified pocket accelerometer ready',
     },
   },
   jumpRope: {
@@ -626,21 +647,32 @@ const EN_TRANSLATIONS: SystemTranslations = {
     lowerLoggedLabel: 'Lower or Edit Logged Jumps',
     ringLabel: 'Jumps',
     pocketGuide:
-      'Put phone in front pocket and press Start. Counts jumps even with the screen locked.',
-    impulseSignal: 'Jump Signal',
-    session: 'Session',
-    time: 'Time',
-    cadence: 'Jump Pace',
+      'Put phone in front pocket and press Start. Tracks jumps & auto-rests in the background.',
+    milestoneRule: 'Vibrates & chimes at 25%, 50%, 75% & 100% of goal',
+    activeHeader: 'SYSTEM ACTIVE // POCKET SENSOR ENGAGED',
+    trackingMotion: 'Tracking Jumps',
+    autoResting: 'Auto-Resting (Paused)',
+    wakeLockOn: 'Screen Wake Lock Active',
+    nativeBgActive: 'Background Service Active',
+    touchLockedHint:
+      'Live counters hidden to save battery and prevent accidental pocket touches.',
     jpmUnit: 'JPM',
-    vibrateRule: 'Vibrates every 25 jumps',
-    startBtn: 'Start Jump Counter',
+    startBtn: 'Start Pocket Jump Counter',
+    finishWorkoutBtn: 'Stop / Finish Workout',
+    summaryTitle: 'Jump Rope Complete · Session Summary',
+    totalJumps: 'Session Jumps',
+    activeTime: 'Active Time',
+    restTime: 'Rest Time',
+    restPauses: 'Rest Pauses',
+    avgPace: 'Avg Pace',
+    summaryDoneBtn: 'Done',
     status: {
       denied: 'Allow Activity permission in phone Settings',
       unsupported: 'No sensor · Use +10 / +25 / +100 buttons',
       nativeActive: 'Counting in pocket · Safe to lock screen',
       nativeIdle: 'Pocket ready · Counts with screen off',
       webActive: 'Pocket jump counter active',
-      webReady: 'Vibrates every 25 jumps',
+      webReady: 'Vibrates & chimes at 25%, 50%, 75% & 100%',
     },
   },
   status: {
@@ -828,6 +860,31 @@ const EN_TRANSLATIONS: SystemTranslations = {
       middayAllDone: 'All 4 exercises complete. Ready to claim.',
       middayRemaining: (count) => `${count}/4 exercises left today.`,
       evening: 'Reminder before midnight quest reset.',
+    },
+    masterVolumeTitle: 'System Master Volume',
+    masterVolumeDesc: 'Controls the loudness of all System chimes, timers, and pocket cues.',
+    muteBtn: 'Mute',
+    unmuteBtn: 'Unmute',
+    mutedLabel: 'Muted',
+    soundProfilesTitle: 'Notification Sound Profiles',
+    soundProfilesDesc:
+      'Distinct System sounds play for banners, completions, warnings, timers, and pocket milestones.',
+    soundTestSuddenBtn: 'Test Sudden Quest Push (3s)',
+    soundFormatHint:
+      'Custom audio files work best as .mp3, .wav, or .ogg (1–4s clips).',
+    soundLabels: {
+      banner_ping: 'System Banner',
+      quest_reminder: 'Daily Reminder',
+      quest_complete: 'Quest Complete',
+      stat_levelup: 'Stat / Attribute Up',
+      rest_done: 'Rest 00:00',
+      sudden_quest: 'Sudden Quest',
+      level_up: 'Level Up / Clear',
+      urgent_warning: 'Warning / Penalty',
+      pocket_rest: 'Auto-Rest Tone',
+      pocket_resume: 'Resume Motion',
+      pocket_milestone: '25/50/75% Chime',
+      pocket_goal: '100% Goal Chime',
     },
   },
   backup: {
@@ -1131,6 +1188,10 @@ const EN_TRANSLATIONS: SystemTranslations = {
       title: 'System Alert: Rest Complete',
       body: 'Rest countdown reached 00:00. Begin your next set!',
     },
+    suddenQuest: {
+      title: 'System Alert: Sudden Quest Arrived!',
+      body: 'Sense detected an emergency quest. Open the app within 15 minutes to claim extra XP & Gold.',
+    },
   },
 };
 
@@ -1297,33 +1358,33 @@ const BS_TRANSLATIONS: SystemTranslations = {
     ringLabel: 'Koraci',
     kmEstimated: (done, target) => `${done} / ${target} km procijenjeno`,
     pocketGuide:
-      'Stavi mobitel u prednji džep i pritisni Start. Broji korake i dok je ekran zaključan.',
-    motionSignal: 'Signal Koraka',
-    session: 'Sesija',
-    time: 'Vrijeme',
-    cadence: 'Tempo',
+      'Stavi mobitel u prednji džep i pritisni Start. Prati korake i automatski odmara u pozadini.',
+    milestoneRule: 'Vibrira i svira na 25%, 50%, 75% i 100% cilja',
+    activeHeader: 'SISTEM AKTIVAN // SENZOR U DŽEPU UKLJUČEN',
+    trackingMotion: 'Prati Pokret',
+    autoResting: 'Automatski Odmor (Pauza)',
+    wakeLockOn: 'Ekran Budan u Džepu',
+    nativeBgActive: 'Pozadinski Servis Aktivan',
+    touchLockedHint:
+      'Brojači su skriveni radi uštede baterije i zaštite od slučajnih dodira u džepu.',
     spmUnit: 'k/min',
-    sensorMode: 'Senzor u Džepu',
-    cadenceMode: 'Metronom Tempo',
-    sensitivityOptions: {
-      walk: 'Hod',
-      balanced: 'Balans',
-      run: 'Trčanje',
-    },
-    paceOptions: {
-      walk: 'Hod 110',
-      jog: 'Lagano 150',
-      run: 'Brzo 175',
-    },
-    startBtn: 'Pokreni Pedometar',
+    startBtn: 'Pokreni Pedometar u Džepu',
+    finishWorkoutBtn: 'Zaustavi / Završi Trening',
+    summaryTitle: 'Trčanje Završeno · Pregled Sesije',
+    totalSteps: 'Koraka u Sesiji',
+    estimatedDistance: 'Distanca',
+    activeTime: 'Aktivno Vrijeme',
+    restTime: 'Vrijeme Odmora',
+    restPauses: 'Broj Pauza',
+    avgPace: 'Prosječan Tempo',
+    summaryDoneBtn: 'Gotovo',
     status: {
-      cadence: (spm) => `Broji tempom ${spm} koraka/min`,
       denied: 'Dozvoli "Fizička aktivnost" u postavkama',
-      unsupported: 'Nema senzora · Koristi Metronom',
+      unsupported: 'Nema senzora · Koristi brza dugmad ispod',
       nativeActive: 'Aktivno · Slobodno zaključaj ekran',
       nativeIdle: 'Spremno · Broji i kad je ekran ugašen',
       webConfirmed: 'Senzor aktivan',
-      webReady: 'Spremno za brojanje koraka',
+      webReady: 'Jedinstveni džepni akcelerometar spreman',
     },
   },
   jumpRope: {
@@ -1332,21 +1393,32 @@ const BS_TRANSLATIONS: SystemTranslations = {
     lowerLoggedLabel: 'Smanji ili Uredi Skokove',
     ringLabel: 'Skokovi',
     pocketGuide:
-      'Stavi mobitel u prednji džep i pritisni Start. Broji skokove i dok je ekran zaključan.',
-    impulseSignal: 'Signal Skoka',
-    session: 'Sesija',
-    time: 'Vrijeme',
-    cadence: 'Ritam Skoka',
+      'Stavi mobitel u prednji džep i pritisni Start. Prati skokove i automatski odmara u pozadini.',
+    milestoneRule: 'Vibrira i svira na 25%, 50%, 75% i 100% cilja',
+    activeHeader: 'SISTEM AKTIVAN // SENZOR U DŽEPU UKLJUČEN',
+    trackingMotion: 'Prati Skokove',
+    autoResting: 'Automatski Odmor (Pauza)',
+    wakeLockOn: 'Ekran Budan u Džepu',
+    nativeBgActive: 'Pozadinski Servis Aktivan',
+    touchLockedHint:
+      'Brojači su skriveni radi uštede baterije i zaštite od slučajnih dodira u džepu.',
     jpmUnit: 'sk/min',
-    vibrateRule: 'Vibrira svakih 25 skokova',
     startBtn: 'Pokreni Brojač Skokova',
+    finishWorkoutBtn: 'Zaustavi / Završi Trening',
+    summaryTitle: 'Vijača Završena · Pregled Sesije',
+    totalJumps: 'Skokova u Sesiji',
+    activeTime: 'Aktivno Vrijeme',
+    restTime: 'Vrijeme Odmora',
+    restPauses: 'Broj Pauza',
+    avgPace: 'Prosječan Ritam',
+    summaryDoneBtn: 'Gotovo',
     status: {
       denied: 'Dozvoli aktivnost u Postavkama mobitela',
       unsupported: 'Nema senzora · Koristi +10 / +25 / +100',
       nativeActive: 'Broji u džepu · Slobodno zaključaj ekran',
       nativeIdle: 'Spremno · Broji i kad je ekran ugašen',
       webActive: 'Brojač skokova u džepu aktivan',
-      webReady: 'Vibrira svakih 25 skokova',
+      webReady: 'Vibrira i svira na 25%, 50%, 75% i 100%',
     },
   },
   status: {
@@ -1534,6 +1606,31 @@ const BS_TRANSLATIONS: SystemTranslations = {
       middayAllDone: 'Sve 4 vježbe završene. Spremno za preuzimanje.',
       middayRemaining: (count) => `Preostalo još ${count}/4 vježbe za danas.`,
       evening: 'Podsjetnik prije ponoćnog reseta.',
+    },
+    masterVolumeTitle: 'Glavna Jačina Zvuka',
+    masterVolumeDesc: 'Podešava glasnoću svih Sistem zvukova, tajmera odmora i kardio signala.',
+    muteBtn: 'Utišaj',
+    unmuteBtn: 'Uključi Zvuk',
+    mutedLabel: 'Utišano',
+    soundProfilesTitle: 'Zvukovi Sistem Obavijesti',
+    soundProfilesDesc:
+      'Posebni Sistem zvukovi za banere, završetke, upozorenja, tajmer i džepni kardio.',
+    soundTestSuddenBtn: 'Testiraj Iznenadni Quest (3s)',
+    soundFormatHint:
+      'Za vlastite zvukove najbolji format je .mp3, .wav ili .ogg (kratki klipovi 1–4s).',
+    soundLabels: {
+      banner_ping: 'Sistem Baner',
+      quest_reminder: 'Dnevni Podsjetnik',
+      quest_complete: 'Završena Vježba',
+      stat_levelup: 'Povećanje Stata',
+      rest_done: 'Odmor 00:00',
+      sudden_quest: 'Iznenadni Quest',
+      level_up: 'Novi Nivo / Kraj',
+      urgent_warning: 'Upozorenje / Kazna',
+      pocket_rest: 'Auto-Odmor Ton',
+      pocket_resume: 'Nastavak Pokreta',
+      pocket_milestone: '25/50/75% Signal',
+      pocket_goal: '100% Cilj Signal',
     },
   },
   backup: {
@@ -1836,6 +1933,10 @@ const BS_TRANSLATIONS: SystemTranslations = {
     restDone: {
       title: 'Sistem Obavijest: Odmor Završen',
       body: 'Tajmer odmora je dostigao 00:00. Kreni sa sljedećom serijom!',
+    },
+    suddenQuest: {
+      title: 'Sistem Uzbuna: Stigao Iznenadni Quest!',
+      body: 'Percepcija je otkrila hitni quest. Otvori aplikaciju u narednih 15 minuta za bonus XP i Gold.',
     },
   },
 };

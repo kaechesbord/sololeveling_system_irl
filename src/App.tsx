@@ -13,6 +13,7 @@ import {
 import { TabId } from '@/src/types/system';
 import { getHunterRank } from '@/src/utils/systemMath';
 import { useSystemState } from '@/src/hooks/useSystemState';
+import { useRestTimer } from '@/src/hooks/useRestTimer';
 import { getTranslations } from '@/src/i18n/translations';
 import { SystemAlertBanner } from '@/src/components/SystemAlertBanner';
 import { BlessedBoxModal } from '@/src/components/ui/BlessedBoxModal';
@@ -65,12 +66,15 @@ export default function App() {
     setDifficulty,
     setTheme,
     setLanguage,
+    setMasterVolumeSetting,
     restoreBackupState,
     setTopInsetPx,
     updateHunterName,
     toggleFriend,
     updateReminder,
     previewReminder,
+    previewSoundProfile,
+    sendSuddenQuestPushTest,
     toggleSimulatedEveningWarning,
     simulateDayRollover,
     resetSystemProfile,
@@ -79,6 +83,11 @@ export default function App() {
   const { profile, inventory } = state;
   const language = profile.language;
   const t = getTranslations(language);
+  const restTimer = useRestTimer({
+    agility: profile.stats.agility,
+    language,
+    onCompleteRest: completeRestInterval,
+  });
   const rank = getHunterRank(profile.level);
   const totalInventoryCount = Object.values(inventory).reduce((sum, n) => sum + (n ?? 0), 0);
 
@@ -267,6 +276,7 @@ export default function App() {
           {activeTab === 'quest' && (
             <QuestScreen
               state={state}
+              restTimer={restTimer}
               onLogSlot={logSlot}
               onSetSlotValue={setSlotValue}
               onUpdateSlotTarget={updateSlotTarget}
@@ -274,7 +284,6 @@ export default function App() {
               onShuffleRotation={shuffleDailyRotation}
               onClaimDailyClear={claimDailyClear}
               onCheckInHabit={checkInHabit}
-              onCompleteRest={completeRestInterval}
               onScanHiddenQuest={scanForHiddenQuest}
               onLogHiddenQuest={logHiddenQuest}
               onDismissHiddenQuest={dismissHiddenQuest}
@@ -317,6 +326,9 @@ export default function App() {
               onEnablePush={enablePushNotifications}
               onUpdateReminder={updateReminder}
               onPreviewReminder={previewReminder}
+              onPreviewSound={previewSoundProfile}
+              onSetMasterVolume={setMasterVolumeSetting}
+              onTestSuddenQuestPush={sendSuddenQuestPushTest}
               onSetDifficulty={setDifficulty}
               onToggleKneePushups={toggleKneePushups}
               onSetPreferPlankOverRun={setPreferPlankOverRun}

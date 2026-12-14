@@ -1,12 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Activity,
   Check,
+  CheckCircle2,
   Footprints,
-  Pause,
+  Lock,
+  PauseCircle,
   Play,
+  Radio,
   RotateCcw,
+  ShieldCheck,
   SlidersHorizontal,
+  Square,
 } from 'lucide-react';
 import {
   ExerciseCatalogItem,
@@ -17,11 +21,7 @@ import {
 } from '@/src/types/system';
 import { getTranslations } from '@/src/i18n/translations';
 import { stepsToKm } from '@/src/utils/systemMath';
-import {
-  PacePreset,
-  SensitivityLevel,
-  usePedometer,
-} from '@/src/hooks/usePedometer';
+import { usePedometer } from '@/src/hooks/usePedometer';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { ActionButton } from '@/src/components/ui/ActionButton';
 import { ProgressRing } from '@/src/components/ui/ProgressRing';
@@ -37,6 +37,13 @@ interface RunningPedometerCardProps {
   onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
   onUpdateTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
   onSwapVariant: (slot: ExerciseSlot, variantId: ExerciseVariantId) => void;
+}
+
+function formatDuration(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const m = String(Math.floor(safe / 60)).padStart(2, '0');
+  const s = String(safe % 60).padStart(2, '0');
+  return `${m}:${s}`;
 }
 
 export function RunningPedometerCard({
@@ -66,8 +73,16 @@ export function RunningPedometerCard({
 
   const pedometer = usePedometer({
     disabled: locked,
+    completedValue: slotProgress.completedValue,
+    targetValue: slotProgress.targetValue,
     onStepsRecorded: (steps) => onLog(slotProgress.slot, steps),
   });
+
+  useEffect(() => {
+    if (pedometer.isActive && adjustOpen) {
+      setAdjustOpen(false);
+    }
+  }, [pedometer.isActive, adjustOpen]);
 
   const isComplete = slotProgress.completedValue >= slotProgress.targetValue;
   const isCustomTarget = slotProgress.targetValue !== defaultTargetValue;
@@ -80,27 +95,7 @@ export function RunningPedometerCard({
     )
   );
 
-  const mins = String(Math.floor(pedometer.elapsedSeconds / 60)).padStart(2, '0');
-  const secs = String(pedometer.elapsedSeconds % 60).padStart(2, '0');
-
-  const paceOptions: { label: string; spm: PacePreset }[] = [
-    { label: t.pedometer.paceOptions.walk, spm: 110 },
-    { label: t.pedometer.paceOptions.jog, spm: 150 },
-    { label: t.pedometer.paceOptions.run, spm: 175 },
-  ];
-
-  const sensitivityOptions: { label: string; value: SensitivityLevel }[] = [
-    { label: t.pedometer.sensitivityOptions.walk, value: 'walk' },
-    { label: t.pedometer.sensitivityOptions.balanced, value: 'balanced' },
-    { label: t.pedometer.sensitivityOptions.run, value: 'run' },
-  ];
-
-  const motionBarPct = Math.min(100, Math.round((pedometer.motionImpulse / 3) * 100));
-
   const statusText = (() => {
-    if (pedometer.mode === 'cadence') {
-      return t.pedometer.status.cadence(pedometer.pacePreset);
-    }
     if (pedometer.sensorStatus === 'denied') {
       return t.pedometer.status.denied;
     }
@@ -108,8 +103,9 @@ export function RunningPedometerCard({
       return t.pedometer.status.unsupported;
     }
     if (pedometer.isNativeBackgroundSupported) {
-      if (pedometer.isActive) return t.pedometer.status.nativeActive;
-      return t.pedometer.status.nativeIdle;
+      return pedometer.isActive
+        ? t.pedometer.status.nativeActive
+        : t.pedometer.status.nativeIdle;
     }
     return pedometer.sensorConfirmed
       ? t.pedometer.status.webConfirmed
@@ -130,18 +126,18 @@ export function RunningPedometerCard({
     onSetSlotValue(slotProgress.slot, parsed);
   };
 
-  const handleModeSwitch = (nextVariant: ExerciseVariantId) => {
-    if (nextVariant === slotProgress.variantId || locked) return;
-    if (pedometer.isActive || pedometer.sessionSteps > 0) {
-      pedometer.resetSession();
-    }
+  const handleModeSwitch = async (nextVariant: ExerciseVariantId) => {
+    if (nextVariant === slotProgress.variantId || locked || pedometer.isActive) return;
+    await pedometer.resetSession();
     onSwapVariant(slotProgress.slot, nextVariant);
   };
 
+  const quartileSteps = [25, 50, 75, 100] as const;
+
   return (
-    <SystemCard tone={isComplete ? 'accent' : 'default'} padding="md">
-      {/* Cardio Mode Selector (Preserves each exercise's own progress) */}
-      {!locked && (
+    <SystemCard tone={isComplete || pedometer.isActive ? 'accent' : 'default'} padding="md">
+      {/* Cardio Mode Selector (Locked during active pocket tracking) */}
+      {!locked && !pedometer.isActive && (
         <div className="mb-3 grid grid-cols-3 gap-1.5 p-1 rounded-[4px] bg-slate-100 dark:bg-[#040B1A] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.22)]">
           <button
             type="button"
@@ -152,14 +148,14 @@ export function RunningPedometerCard({
           </button>
           <button
             type="button"
-            onClick={() => handleModeSwitch('jump_rope')}
+            onClick={() => void handleModeSwitch('jump_rope')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
             {t.quest.cardioModes.jump_rope}
           </button>
           <button
             type="button"
-            onClick={() => handleModeSwitch('plank')}
+            onClick={() => void handleModeSwitch('plank')}
             className="min-h-[34px] px-2 rounded-[3px] text-[11px] font-semibold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors whitespace-nowrap"
           >
             {t.quest.cardioModes.plank}
@@ -172,7 +168,7 @@ export function RunningPedometerCard({
         <div className="flex items-start gap-3 min-w-0 flex-1">
           <div
             className={`mt-0.5 w-10 h-10 rounded-[4px] border flex items-center justify-center shrink-0 transition-colors ${
-              isComplete
+              isComplete || pedometer.isActive
                 ? 'bg-[var(--sys-accent-strong)] border-[var(--sys-accent)] text-[#FFFFFF]'
                 : 'bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] text-[var(--sys-accent-text)]'
             }`}
@@ -204,7 +200,7 @@ export function RunningPedometerCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 py-1">
-          {!locked && (
+          {!locked && !pedometer.isActive && (
             <button
               type="button"
               onClick={() => setAdjustOpen((a) => !a)}
@@ -228,7 +224,7 @@ export function RunningPedometerCard({
         </div>
       </div>
 
-      {adjustOpen && !locked && (
+      {adjustOpen && !locked && !pedometer.isActive && (
         <div className="mb-3.5 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-3">
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -354,206 +350,252 @@ export function RunningPedometerCard({
         </div>
       )}
 
-      {/* Responsive Pedometer Telemetry Box */}
-      <div className="p-3.5 sm:p-4 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] mb-3.5">
-        <div className="flex items-center gap-3.5 sm:gap-4">
-          <ProgressRing
-            value={slotProgress.completedValue}
-            max={slotProgress.targetValue}
-            size={76}
-            strokeWidth={6}
-          >
-            <span className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-white leading-none">
-              {pct}%
+      {/* STATE 1: ACTIVE POCKET SENSOR MODE (Minimal, Zero Rapidly Changing Counters, Touch Locked) */}
+      {pedometer.isActive ? (
+        <div className="p-4 rounded-[4px] bg-[#040B1A] border border-[var(--sys-accent)] space-y-4">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[rgba(var(--sys-accent-rgb),0.25)]">
+            <span className="font-display text-[11px] sm:text-[12px] font-bold tracking-[0.12em] uppercase text-[var(--sys-accent-text)]">
+              [ {t.pedometer.activeHeader} ]
             </span>
-            <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
-              {t.pedometer.ringLabel}
-            </span>
-          </ProgressRing>
+            <Lock size={14} strokeWidth={1.75} className="text-[var(--sys-accent-text)] shrink-0" />
+          </div>
 
-          <div className="flex-1 min-w-0">
-            <div className="text-[19px] sm:text-[21px] font-bold tabular-nums text-slate-900 dark:text-white leading-tight">
-              {slotProgress.completedValue.toLocaleString()}
-              <span className="text-[12px] font-medium text-slate-400 dark:text-slate-500 ml-1 whitespace-nowrap">
-                / {slotProgress.targetValue.toLocaleString()}
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border text-[11.5px] font-semibold ${
+                pedometer.pocketState === 'resting'
+                  ? 'border-amber-400/50 bg-amber-500/10 text-amber-300'
+                  : 'border-[rgba(var(--sys-accent-rgb),0.45)] bg-[rgba(var(--sys-accent-rgb),0.14)] text-[var(--sys-accent-text)]'
+              }`}
+            >
+              {pedometer.pocketState === 'resting' ? (
+                <PauseCircle size={13} strokeWidth={2} />
+              ) : (
+                <Radio size={13} strokeWidth={2} />
+              )}
+              <span>
+                {pedometer.pocketState === 'resting'
+                  ? t.pedometer.autoResting
+                  : t.pedometer.trackingMotion}
               </span>
-            </div>
-            <div className="text-[12px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
-              {t.pedometer.kmEstimated(totalKm.toFixed(2), targetKm.toFixed(2))}
-            </div>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-              {t.pedometer.pocketGuide}
-            </p>
+            </span>
 
-            {pedometer.isActive && pedometer.mode === 'sensor' && (
-              <div className="mt-2">
-                <div className="flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 mb-1 tabular-nums">
-                  <span>{t.pedometer.motionSignal}</span>
-                  <span>{pedometer.motionImpulse.toFixed(1)} m/s²</span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-[#131B2E] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[var(--sys-accent)] transition-[width] duration-100"
-                    style={{ width: `${motionBarPct}%` }}
-                  />
-                </div>
-              </div>
+            {(pedometer.wakeLockActive || pedometer.isNativeBackgroundSupported) && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[3px] border border-white/15 bg-white/[0.04] text-[11px] font-medium text-slate-300">
+                <ShieldCheck size={13} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+                <span>
+                  {pedometer.isNativeBackgroundSupported
+                    ? t.pedometer.nativeBgActive
+                    : t.pedometer.wakeLockOn}
+                </span>
+              </span>
             )}
           </div>
+
+          {/* Static 25% / 50% / 75% / 100% Milestone Blocks */}
+          <div>
+            <div className="grid grid-cols-4 gap-1.5 mb-1.5">
+              {quartileSteps.map((q) => {
+                const reached = pedometer.reachedQuartile >= q;
+                return (
+                  <div
+                    key={q}
+                    className={`py-1.5 rounded-[3px] border text-center text-[11px] font-mono-tabular font-bold transition-colors ${
+                      reached
+                        ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.22)] text-[#F0F7FF]'
+                        : 'border-white/10 bg-white/[0.02] text-slate-500'
+                    }`}
+                  >
+                    {q}%
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-[11px] text-slate-400">
+              {t.pedometer.milestoneRule}
+            </p>
+          </div>
+
+          <p className="text-[11px] text-slate-400 leading-snug">
+            {t.pedometer.touchLockedHint}
+          </p>
+
+          <ActionButton
+            size="md"
+            variant="danger"
+            fullWidth
+            onClick={() => void pedometer.finishWorkout()}
+          >
+            <Square size={15} strokeWidth={2} />
+            <span>{t.pedometer.finishWorkoutBtn}</span>
+          </ActionButton>
         </div>
-
-        {/* 3-Column Live Session Stats */}
-        <div className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-slate-200/80 dark:border-white/[0.06] text-[11px] tabular-nums">
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">{t.pedometer.session}</div>
-            <div className="font-semibold text-slate-900 dark:text-white text-[13px]">
-              +{pedometer.sessionSteps.toLocaleString()}
+      ) : pedometer.summary !== null ? (
+        /* STATE 2: POST-WORKOUT SUMMARY */
+        <div className="p-4 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-[var(--sys-accent)] space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--sys-accent-text)]">
+              <CheckCircle2 size={16} strokeWidth={2} />
+              <span>{t.pedometer.summaryTitle}</span>
             </div>
-          </div>
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">{t.pedometer.time}</div>
-            <div className="font-mono-tabular font-semibold text-slate-900 dark:text-white text-[13px]">
-              {mins}:{secs}
-            </div>
-          </div>
-          <div>
-            <div className="text-slate-400 dark:text-slate-500">{t.pedometer.cadence}</div>
-            <div className="font-semibold text-slate-900 dark:text-white text-[13px]">
-              {pedometer.liveCadence} {t.pedometer.spmUnit}
-            </div>
-          </div>
-        </div>
-
-        {/* Pedometer Mode & Sensitivity Controls */}
-        <div className="mt-3.5 pt-3.5 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)] space-y-2.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center p-0.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.25)]">
-              <button
-                type="button"
-                onClick={() => pedometer.setMode('sensor')}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-[3px] transition-colors ${
-                  pedometer.mode === 'sensor'
-                    ? 'bg-[var(--sys-accent-strong)] text-white'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {t.pedometer.sensorMode}
-              </button>
-              <button
-                type="button"
-                onClick={() => pedometer.setMode('cadence')}
-                className={`px-2.5 py-1 text-[11px] font-semibold rounded-[3px] transition-colors ${
-                  pedometer.mode === 'cadence'
-                    ? 'bg-[var(--sys-accent-strong)] text-white'
-                    : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-                }`}
-              >
-                {t.pedometer.cadenceMode}
-              </button>
-            </div>
-
-            <span className="text-[11px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              {statusText}
+            <span className="text-[11px] font-mono-tabular text-slate-500 dark:text-slate-400">
+              {pedometer.summary.dailyCompleted.toLocaleString()} /{' '}
+              {pedometer.summary.targetValue.toLocaleString()}
             </span>
           </div>
 
-          {pedometer.mode === 'sensor' ? (
-            <div className="grid grid-cols-3 gap-1.5">
-              {sensitivityOptions.map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => pedometer.setSensitivity(opt.value)}
-                  className={`min-h-[34px] py-1 px-2 rounded-[4px] border text-[11px] font-semibold transition-colors ${
-                    pedometer.sensitivity === opt.value
-                      ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
-                      : 'border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 tabular-nums">
+            <div className="p-2.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-200 dark:border-white/[0.08]">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {t.pedometer.totalSteps}
+              </div>
+              <div className="text-[16px] font-bold text-slate-900 dark:text-white mt-0.5">
+                +{pedometer.summary.totalCount.toLocaleString()}
+              </div>
             </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-1.5">
-              {paceOptions.map((opt) => (
-                <button
-                  key={opt.spm}
-                  type="button"
-                  onClick={() => pedometer.setPacePreset(opt.spm)}
-                  className={`min-h-[34px] py-1 px-2 rounded-[4px] border text-[11px] font-semibold tabular-nums transition-colors ${
-                    pedometer.pacePreset === opt.spm
-                      ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
-                      : 'border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
-          )}
 
-          {/* Responsive Action Controls */}
-          <div className="grid grid-cols-[1fr_auto_auto] gap-2">
-            <ActionButton
-              size="md"
-              variant={pedometer.isActive ? 'secondary' : 'primary'}
-              disabled={locked}
-              onClick={pedometer.isActive ? pedometer.pause : pedometer.start}
-              className="w-full"
-            >
-              {pedometer.isActive ? (
-                <>
-                  <Pause size={16} strokeWidth={1.75} />
-                  <span>{t.common.pause}</span>
-                </>
-              ) : (
-                <>
+            <div className="p-2.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-200 dark:border-white/[0.08]">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {t.pedometer.estimatedDistance}
+              </div>
+              <div className="text-[16px] font-bold text-slate-900 dark:text-white mt-0.5">
+                {(pedometer.summary.estimatedKm ?? 0).toFixed(2)} km
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-200 dark:border-white/[0.08]">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {t.pedometer.avgPace}
+              </div>
+              <div className="text-[16px] font-bold text-slate-900 dark:text-white mt-0.5">
+                {pedometer.summary.avgPace} {t.pedometer.spmUnit}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-200 dark:border-white/[0.08]">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {t.pedometer.activeTime}
+              </div>
+              <div className="text-[15px] font-mono-tabular font-bold text-slate-900 dark:text-white mt-0.5">
+                {formatDuration(pedometer.summary.activeSeconds)}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-200 dark:border-white/[0.08]">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {t.pedometer.restTime}
+              </div>
+              <div className="text-[15px] font-mono-tabular font-bold text-slate-900 dark:text-white mt-0.5">
+                {formatDuration(pedometer.summary.restSeconds)}
+              </div>
+            </div>
+
+            <div className="p-2.5 rounded-[4px] bg-white dark:bg-[var(--sys-surface-elevated-dark)] border border-slate-200 dark:border-white/[0.08]">
+              <div className="text-[10.5px] text-slate-500 dark:text-slate-400">
+                {t.pedometer.restPauses}
+              </div>
+              <div className="text-[15px] font-bold text-slate-900 dark:text-white mt-0.5">
+                {pedometer.summary.restPauses}
+              </div>
+            </div>
+          </div>
+
+          <ActionButton
+            size="md"
+            variant="primary"
+            fullWidth
+            onClick={pedometer.clearSummary}
+          >
+            {t.pedometer.summaryDoneBtn}
+          </ActionButton>
+        </div>
+      ) : (
+        /* STATE 3: IDLE UNIFIED FUTURISTIC SYSTEM PEDOMETER */
+        <>
+          <div className="p-3.5 sm:p-4 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] mb-3.5">
+            <div className="flex items-center gap-3.5 sm:gap-4">
+              <ProgressRing
+                value={slotProgress.completedValue}
+                max={slotProgress.targetValue}
+                size={76}
+                strokeWidth={6}
+              >
+                <span className="text-[14px] font-bold tabular-nums text-slate-900 dark:text-white leading-none">
+                  {pct}%
+                </span>
+                <span className="text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                  {t.pedometer.ringLabel}
+                </span>
+              </ProgressRing>
+
+              <div className="flex-1 min-w-0">
+                <div className="text-[19px] sm:text-[21px] font-bold tabular-nums text-slate-900 dark:text-white leading-tight">
+                  {slotProgress.completedValue.toLocaleString()}
+                  <span className="text-[12px] font-medium text-slate-400 dark:text-slate-500 ml-1 whitespace-nowrap">
+                    / {slotProgress.targetValue.toLocaleString()}
+                  </span>
+                </div>
+                <div className="text-[12px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                  {t.pedometer.kmEstimated(totalKm.toFixed(2), targetKm.toFixed(2))}
+                </div>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                  {t.pedometer.pocketGuide}
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3.5 pt-3 border-t border-slate-200/80 dark:border-[rgba(var(--sys-accent-rgb),0.15)] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                <span className="font-medium text-[var(--sys-accent-text)]">
+                  {statusText}
+                </span>
+                <span className="text-slate-500 dark:text-slate-400">
+                  {t.pedometer.milestoneRule}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-[1fr_auto] gap-2">
+                <ActionButton
+                  size="md"
+                  variant="primary"
+                  disabled={locked}
+                  onClick={() => void pedometer.start()}
+                  className="w-full"
+                >
                   <Play size={16} strokeWidth={1.75} />
                   <span>{t.pedometer.startBtn}</span>
-                </>
-              )}
-            </ActionButton>
+                </ActionButton>
 
-            <ActionButton
-              size="md"
-              variant="secondary"
-              disabled={locked}
-              onClick={pedometer.tapManualStep}
-              title="+1"
-              className="px-3"
-            >
-              <Activity size={16} strokeWidth={1.75} />
-              <span>+1</span>
-            </ActionButton>
-
-            <button
-              type="button"
-              onClick={pedometer.resetSession}
-              aria-label={t.common.reset}
-              className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-500 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
-            >
-              <RotateCcw size={16} strokeWidth={1.75} />
-            </button>
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => void pedometer.resetSession()}
+                  aria-label={t.common.reset}
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-elevated-dark)] text-slate-500 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white transition-colors disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+                >
+                  <RotateCcw size={16} strokeWidth={1.75} />
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      </div>
 
-      {/* Quick Step Sync Buttons (Treadmill / Watch) */}
-      <div className="grid grid-cols-3 gap-2">
-        {catalogItem.increments.map((amt) => (
-          <ActionButton
-            key={amt}
-            size="sm"
-            variant="secondary"
-            disabled={locked}
-            onClick={() => onLog(slotProgress.slot, amt)}
-            className="w-full tabular-nums px-2"
-          >
-            +{amt >= 1000 ? `${amt / 1000}k` : amt} {t.common.unitsShort.steps}
-          </ActionButton>
-        ))}
-      </div>
+          {/* Quick Step Sync Buttons (Treadmill / Watch) */}
+          <div className="grid grid-cols-3 gap-2">
+            {catalogItem.increments.map((amt) => (
+              <ActionButton
+                key={amt}
+                size="sm"
+                variant="secondary"
+                disabled={locked}
+                onClick={() => onLog(slotProgress.slot, amt)}
+                className="w-full tabular-nums px-2"
+              >
+                +{amt >= 1000 ? `${amt / 1000}k` : amt} {t.common.unitsShort.steps}
+              </ActionButton>
+            ))}
+          </div>
+        </>
+      )}
     </SystemCard>
   );
 }
