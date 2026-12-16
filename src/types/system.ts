@@ -56,7 +56,8 @@ export type SystemSoundType =
   | 'pocket_rest'
   | 'pocket_resume'
   | 'pocket_milestone'
-  | 'pocket_goal';
+  | 'pocket_goal'
+  | 'timer_tick';
 
 export type TabId = 'quest' | 'status' | 'shop' | 'rankings' | 'system';
 
@@ -160,6 +161,8 @@ export interface DailyQuestState {
 export interface PenaltyQuestState {
   active: boolean;
   triggeredDateKey: string | null;
+  previousStreak?: number;
+  escalated?: boolean;
   tasks: PenaltyTaskProgress;
 }
 

@@ -34,7 +34,46 @@ interface NativePedometerPlugin {
 
 export const NativePedometer = registerPlugin<NativePedometerPlugin>('NativePedometer');
 
+export type PedometerConsumerId = 'daily_running' | 'penalty_walk';
+
+const ACTIVE_CONSUMER_STORAGE_KEY = 'solo_active_pedometer_consumer_v1';
+
+function readActiveConsumer(): PedometerConsumerId | null {
+  try {
+    const val = localStorage.getItem(ACTIVE_CONSUMER_STORAGE_KEY);
+    return val === 'penalty_walk' || val === 'daily_running' ? val : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActiveConsumer(id: PedometerConsumerId | null): void {
+  try {
+    if (id === null) {
+      localStorage.removeItem(ACTIVE_CONSUMER_STORAGE_KEY);
+    } else {
+      localStorage.setItem(ACTIVE_CONSUMER_STORAGE_KEY, id);
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+export async function stopNativePedometerConsumer(
+  consumerId: PedometerConsumerId
+): Promise<void> {
+  if (readActiveConsumer() !== consumerId) return;
+  writeActiveConsumer(null);
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await NativePedometer.stop();
+  } catch {
+    // Ignore stop errors
+  }
+}
+
 interface UsePedometerOptions {
+  consumerId?: PedometerConsumerId;
   disabled?: boolean;
   completedValue: number;
   targetValue: number;
@@ -42,6 +81,7 @@ interface UsePedometerOptions {
 }
 
 export function usePedometer({
+  consumerId = 'daily_running',
   disabled = false,
   completedValue,
   targetValue,
@@ -81,6 +121,11 @@ export function usePedometer({
 
   const drainNativeSteps = useCallback(async () => {
     if (!isNative) return;
+    const owner = readActiveConsumer();
+    if (owner && owner !== consumerId) {
+      setIsActive(false);
+      return;
+    }
     if (isDrainingRef.current) {
       drainQueuedRef.current = true;
       return;
@@ -101,6 +146,8 @@ export function usePedometer({
       setIsActive(res.isActive);
       if (res.isActive) {
         setSensorStatus('listening');
+      } else if (owner === consumerId) {
+        writeActiveConsumer(null);
       }
     } catch {
       // Ignore transient native bridge errors
@@ -111,7 +158,7 @@ export function usePedometer({
         void drainNativeSteps();
       }
     }
-  }, [isNative, pocket]);
+  }, [consumerId, isNative, pocket]);
 
   // Sync native background foreground service steps on mount, stepUpdate broadcasts, and screen-on resume
   useEffect(() => {
@@ -232,12 +279,14 @@ export function usePedometer({
 
     if (isNative) {
       try {
+        writeActiveConsumer(consumerId);
         await NativePedometer.resetSession().catch(() => {});
         await NativePedometer.start({ sensitivity: 'balanced' });
         setSensorStatus('listening');
         setIsActive(true);
         await drainNativeSteps();
       } catch {
+        writeActiveConsumer(null);
         setSensorStatus('denied');
       }
       return;
@@ -261,7 +310,7 @@ export function usePedometer({
       }
     }
     setIsActive(true);
-  }, [disabled, drainNativeSteps, isNative, pocket]);
+  }, [consumerId, disabled, drainNativeSteps, isNative, pocket]);
 
   const finishWorkout = useCallback(async () => {
     setIsActive(false);
@@ -272,11 +321,15 @@ export function usePedometer({
         await drainNativeSteps();
       } catch {
         // Ignore stop errors
+      } finally {
+        if (readActiveConsumer() === consumerId) {
+          writeActiveConsumer(null);
+        }
       }
     }
 
     return pocket.finishSession();
-  }, [drainNativeSteps, isNative, pocket]);
+  }, [consumerId, drainNativeSteps, isNative, pocket]);
 
   const resetSession = useCallback(async () => {
     setIsActive(false);
@@ -287,9 +340,13 @@ export function usePedometer({
         await NativePedometer.resetSession();
       } catch {
         // Ignore reset errors
+      } finally {
+        if (readActiveConsumer() === consumerId) {
+          writeActiveConsumer(null);
+        }
       }
     }
-  }, [isNative, pocket]);
+  }, [consumerId, isNative, pocket]);
 
   const tapManualStep = useCallback(() => {
     if (disabled) return;

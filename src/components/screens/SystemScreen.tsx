@@ -398,6 +398,7 @@ export function SystemScreen({
                 'quest_complete',
                 'stat_levelup',
                 'rest_done',
+                'timer_tick',
                 'sudden_quest',
                 'level_up',
                 'urgent_warning',

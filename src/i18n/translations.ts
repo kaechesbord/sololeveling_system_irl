@@ -110,10 +110,38 @@ export interface SystemTranslations {
     bossSitupBtn: string;
     penaltyTitle: string;
     penaltyDesc: string;
+    penaltySameDayBanner: (restoreDays: number) => string;
+    penaltyEscalatedBanner: string;
+    penaltyReduction50: string;
+    penaltyReduction75: string;
     penaltyMobility: string;
+    penaltyMobilityHint: string;
     penaltyWalk: string;
+    penaltyWalkStartBtn: string;
+    penaltyWalkFinishBtn: string;
+    penaltyWalkStatusReady: string;
+    penaltyWalkActiveHeader: string;
     minUnit: string;
     stepsUnit: string;
+    countdown: {
+      headerLabel: string;
+      prepPhase: string;
+      preparePrompt: string;
+      skipPrepBtn: string;
+      prepToggleLabel: string;
+      activePhase: string;
+      pausedPhase: string;
+      completePhase: string;
+      readyPhase: string;
+      startTimerBtn: string;
+      pauseBtn: string;
+      resumeBtn: string;
+      resetBtn: string;
+      wakeLockActive: string;
+      manualLogToggle: string;
+      hideManualBtn: string;
+      autoLogHint: string;
+    };
     allCompleteTitle: string;
     allCompleteDesc: (xp: number, gold: number, mult: string) => string;
     claimDailyClear: string;
@@ -553,10 +581,42 @@ const EN_TRANSLATIONS: SystemTranslations = {
     penaltyTitle: 'Penalty Recovery Quest',
     penaltyDesc:
       'You missed the previous day without a Fatigue Shield. Finish these recovery tasks to restore full XP & Gold.',
+    penaltySameDayBanner: (restoreDays) =>
+      restoreDays > 0
+        ? `Same-Day Redemption: Clear both tasks today to restore 50% of your lost streak (+${restoreDays} days). Unresolved penalties escalate to -75% tomorrow.`
+        : 'Same-Day Redemption: Clear both tasks today to lift the -50% reward penalty. If left until tomorrow, rewards drop to -75%.',
+    penaltyEscalatedBanner:
+      'ESCALATED (-75% REWARDS): Penalty rolled over past midnight. Streak redemption expired, and XP/Gold stays at 25% until cleared.',
+    penaltyReduction50: '-50% XP & Gold Active',
+    penaltyReduction75: '-75% XP & Gold Escalated',
     penaltyMobility: 'Mobility & Joint Stretch',
+    penaltyMobilityHint: 'Count down to 00:00 — auto-logs remaining recovery minutes when done.',
     penaltyWalk: 'Recovery Walk',
+    penaltyWalkStartBtn: 'Start Pocket Walk',
+    penaltyWalkFinishBtn: 'Stop / Finish Walk',
+    penaltyWalkStatusReady: 'Put phone in pocket & walk — auto-counts with 25/50/75/100% chimes.',
+    penaltyWalkActiveHeader: 'PENALTY WALK // POCKET SENSOR ACTIVE',
     minUnit: 'min',
     stepsUnit: 'steps',
+    countdown: {
+      headerLabel: 'Countdown Timer',
+      prepPhase: 'Get Ready',
+      preparePrompt: 'Get into position...',
+      skipPrepBtn: 'Skip Prep',
+      prepToggleLabel: '5s Prep',
+      activePhase: 'Hold / Active',
+      pausedPhase: 'Paused',
+      completePhase: 'Complete (Logged)',
+      readyPhase: 'Ready',
+      startTimerBtn: 'Start Timer',
+      pauseBtn: 'Pause',
+      resumeBtn: 'Resume',
+      resetBtn: 'Reset',
+      wakeLockActive: 'Screen Wake Lock On',
+      manualLogToggle: 'Manual Log',
+      hideManualBtn: 'Hide Manual',
+      autoLogHint: 'Auto-logs full duration & chimes at 00:00',
+    },
     allCompleteTitle: 'All 4 Daily Exercises Complete',
     allCompleteDesc: (xp, gold, mult) =>
       `Claim +${xp} XP & +${gold} Gold (${mult}x streak bonus).`,
@@ -885,6 +945,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
       pocket_resume: 'Resume Motion',
       pocket_milestone: '25/50/75% Chime',
       pocket_goal: '100% Goal Chime',
+      timer_tick: '5..1 Timer Tick',
     },
   },
   backup: {
@@ -1299,10 +1360,42 @@ const BS_TRANSLATIONS: SystemTranslations = {
     penaltyTitle: 'Kaznena Zona — Oporavak',
     penaltyDesc:
       'Prethodni dan je propušten bez Štita od Umora. Završi ovaj oporavak da vratiš puni XP i Gold.',
+    penaltySameDayBanner: (restoreDays) =>
+      restoreDays > 0
+        ? `Iskupljenje Istog Dana: Završi oba zadatka danas da vratiš 50% izgubljenog streaka (+${restoreDays} dana). Sutra kazna raste na -75%.`
+        : 'Iskupljenje Istog Dana: Završi oba zadatka danas da ukloniš -50% kaznu. Ako ostane za sutra, nagrade padaju na -75%.',
+    penaltyEscalatedBanner:
+      'ESKALIRANO (-75% NAGRADA): Kazna je prešla u novi dan. Vraćanje streaka je isteklo, a XP i Gold ostaju na 25% dok ne završiš oporavak.',
+    penaltyReduction50: '-50% XP & Gold Aktivno',
+    penaltyReduction75: '-75% XP & Gold Eskalirano',
     penaltyMobility: 'Istezanje i Mobilnost',
+    penaltyMobilityHint: 'Odbrojava do 00:00 — automatski upisuje preostale minute oporavka.',
     penaltyWalk: 'Šetnja Oporavka',
+    penaltyWalkStartBtn: 'Pokreni Džepnu Šetnju',
+    penaltyWalkFinishBtn: 'Zaustavi / Završi Šetnju',
+    penaltyWalkStatusReady: 'Stavi mobitel u džep i hodaj — broji korake uz signale na 25/50/75/100%.',
+    penaltyWalkActiveHeader: 'KAZNENA ŠETNJA // SENZOR U DŽEPU',
     minUnit: 'min',
     stepsUnit: 'koraka',
+    countdown: {
+      headerLabel: 'Tajmer Odbrojavanja',
+      prepPhase: 'Priprema',
+      preparePrompt: 'Zauzmi poziciju...',
+      skipPrepBtn: 'Preskoči',
+      prepToggleLabel: '5s Priprema',
+      activePhase: 'Aktivno',
+      pausedPhase: 'Pauzirano',
+      completePhase: 'Završeno (Upisano)',
+      readyPhase: 'Spremno',
+      startTimerBtn: 'Pokreni Tajmer',
+      pauseBtn: 'Pauza',
+      resumeBtn: 'Nastavi',
+      resetBtn: 'Resetuj',
+      wakeLockActive: 'Ekran Budan (Wake Lock)',
+      manualLogToggle: 'Ručni Unos',
+      hideManualBtn: 'Sakrij Ručni',
+      autoLogHint: 'Automatski upisuje vrijeme i zvoni na 00:00',
+    },
     allCompleteTitle: 'Sve 4 Dnevne Vježbe Završene',
     allCompleteDesc: (xp, gold, mult) =>
       `Preuzmi +${xp} XP & +${gold} Gold (${mult}x streak bonus).`,
@@ -1631,6 +1724,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
       pocket_resume: 'Nastavak Pokreta',
       pocket_milestone: '25/50/75% Signal',
       pocket_goal: '100% Cilj Signal',
+      timer_tick: '5..1 Odbrojavanje',
     },
   },
   backup: {

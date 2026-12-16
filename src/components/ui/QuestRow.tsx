@@ -24,6 +24,7 @@ import { ActionButton } from '@/src/components/ui/ActionButton';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { TappableName } from '@/src/components/ui/TappableName';
 import { InlineRestTimerBar } from '@/src/components/ui/InlineRestTimerBar';
+import { ExerciseCountdownTimer } from '@/src/components/ui/ExerciseCountdownTimer';
 import { RestTimerController } from '@/src/hooks/useRestTimer';
 
 interface QuestRowProps {
@@ -91,6 +92,11 @@ export function QuestRow({
 
   const smallStep = catalogItem.unit === 's' ? 5 : 1;
   const largeStep = catalogItem.unit === 's' ? 15 : 5;
+  const isTimeBased = catalogItem.unit === 's';
+  const remainingTargetSeconds =
+    slotProgress.completedValue < slotProgress.targetValue
+      ? slotProgress.targetValue - slotProgress.completedValue
+      : slotProgress.targetValue;
 
   const handleCustomDelta = (sign: 1 | -1) => {
     const parsed = Number(customValue);
@@ -434,78 +440,165 @@ export function QuestRow({
         />
       </div>
 
-      {/* Micro-logging controls */}
-      <div className="flex items-center gap-2">
-        {catalogItem.increments.map((amt) => (
-          <ActionButton
-            key={amt}
-            size="sm"
-            variant="secondary"
-            disabled={locked}
-            onClick={() => onLog(slotProgress.slot, amt)}
-            className="flex-1 tabular-nums"
-          >
-            +{amt}
-            {catalogItem.unit === 's' ? 's' : ''}
-          </ActionButton>
-        ))}
-
-        <button
-          type="button"
-          disabled={locked || slotProgress.completedValue <= 0}
-          onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
-          aria-label={`-${catalogItem.stepUndo} ${exText.name}`}
-          className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
-        >
-          <Minus size={18} strokeWidth={1.75} />
-        </button>
-
-        <button
-          type="button"
+      {/* Micro-logging controls or Countdown Timer for time-based holds */}
+      {isTimeBased ? (
+        <ExerciseCountdownTimer
+          storageKey={`slot-${slotProgress.slot}-${slotProgress.variantId}`}
+          durationSeconds={Math.max(5, remainingTargetSeconds)}
+          language={language}
+          defaultPrepEnabled={true}
           disabled={locked}
-          onClick={() => setCustomOpen((o) => !o)}
-          aria-label={`+ ${exText.name}`}
-          className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
-            customOpen
-              ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
-              : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white'
-          }`}
-        >
-          <Plus size={18} strokeWidth={1.75} />
-        </button>
-      </div>
+          onComplete={(completedSeconds) => onLog(slotProgress.slot, completedSeconds)}
+          manualControls={
+            <div>
+              <div className="flex items-center gap-2">
+                {catalogItem.increments.map((amt) => (
+                  <ActionButton
+                    key={amt}
+                    size="sm"
+                    variant="secondary"
+                    disabled={locked}
+                    onClick={() => onLog(slotProgress.slot, amt)}
+                    className="flex-1 tabular-nums"
+                  >
+                    +{amt}s
+                  </ActionButton>
+                ))}
 
-      {customOpen && !locked && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            handleCustomDelta(1);
-          }}
-          className="mt-2.5 flex items-center gap-2"
-        >
-          <input
-            type="number"
-            inputMode="numeric"
-            min="1"
-            max="5000"
-            value={customValue}
-            onChange={(e) => setCustomValue(e.target.value)}
-            placeholder={t.quest.amountPlaceholder(unitLabel)}
-            className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[#040B1A] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
-          />
-          <ActionButton
-            type="button"
-            size="sm"
-            variant="secondary"
-            disabled={slotProgress.completedValue <= 0}
-            onClick={() => handleCustomDelta(-1)}
-          >
-            {t.quest.lowerBtn}
-          </ActionButton>
-          <ActionButton type="submit" size="sm" variant="primary">
-            {t.quest.addBtn}
-          </ActionButton>
-        </form>
+                <button
+                  type="button"
+                  disabled={locked || slotProgress.completedValue <= 0}
+                  onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
+                  aria-label={`-${catalogItem.stepUndo} ${exText.name}`}
+                  className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+                >
+                  <Minus size={18} strokeWidth={1.75} />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={locked}
+                  onClick={() => setCustomOpen((o) => !o)}
+                  aria-label={`+ ${exText.name}`}
+                  className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
+                    customOpen
+                      ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                      : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <Plus size={18} strokeWidth={1.75} />
+                </button>
+              </div>
+
+              {customOpen && !locked && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    handleCustomDelta(1);
+                  }}
+                  className="mt-2.5 flex items-center gap-2"
+                >
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    max="5000"
+                    value={customValue}
+                    onChange={(e) => setCustomValue(e.target.value)}
+                    placeholder={t.quest.amountPlaceholder(unitLabel)}
+                    className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[#040B1A] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+                  />
+                  <ActionButton
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    disabled={slotProgress.completedValue <= 0}
+                    onClick={() => handleCustomDelta(-1)}
+                  >
+                    {t.quest.lowerBtn}
+                  </ActionButton>
+                  <ActionButton type="submit" size="sm" variant="primary">
+                    {t.quest.addBtn}
+                  </ActionButton>
+                </form>
+              )}
+            </div>
+          }
+        />
+      ) : (
+        <>
+          <div className="flex items-center gap-2">
+            {catalogItem.increments.map((amt) => (
+              <ActionButton
+                key={amt}
+                size="sm"
+                variant="secondary"
+                disabled={locked}
+                onClick={() => onLog(slotProgress.slot, amt)}
+                className="flex-1 tabular-nums"
+              >
+                +{amt}
+              </ActionButton>
+            ))}
+
+            <button
+              type="button"
+              disabled={locked || slotProgress.completedValue <= 0}
+              onClick={() => onLog(slotProgress.slot, -catalogItem.stepUndo)}
+              aria-label={`-${catalogItem.stepUndo} ${exText.name}`}
+              className="min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white active:scale-[0.98] transition-all disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+            >
+              <Minus size={18} strokeWidth={1.75} />
+            </button>
+
+            <button
+              type="button"
+              disabled={locked}
+              onClick={() => setCustomOpen((o) => !o)}
+              aria-label={`+ ${exText.name}`}
+              className={`min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-[5px] border transition-all active:scale-[0.98] disabled:opacity-35 disabled:pointer-events-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)] ${
+                customOpen
+                  ? 'border-[var(--sys-accent)] bg-[rgba(var(--sys-accent-rgb),0.15)] text-[var(--sys-accent-text)]'
+                  : 'border-slate-300/90 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[var(--sys-surface-elevated-dark)] text-slate-600 dark:text-[var(--sys-accent-text)] hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Plus size={18} strokeWidth={1.75} />
+            </button>
+          </div>
+
+          {customOpen && !locked && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                handleCustomDelta(1);
+              }}
+              className="mt-2.5 flex items-center gap-2"
+            >
+              <input
+                type="number"
+                inputMode="numeric"
+                min="1"
+                max="5000"
+                value={customValue}
+                onChange={(e) => setCustomValue(e.target.value)}
+                placeholder={t.quest.amountPlaceholder(unitLabel)}
+                className="flex-1 min-h-[40px] px-3 rounded-[4px] border border-slate-300 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-slate-50 dark:bg-[#040B1A] text-[14px] text-slate-900 dark:text-white placeholder:text-slate-400 tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--sys-accent)]"
+              />
+              <ActionButton
+                type="button"
+                size="sm"
+                variant="secondary"
+                disabled={slotProgress.completedValue <= 0}
+                onClick={() => handleCustomDelta(-1)}
+              >
+                {t.quest.lowerBtn}
+              </ActionButton>
+              <ActionButton type="submit" size="sm" variant="primary">
+                {t.quest.addBtn}
+              </ActionButton>
+            </form>
+          )}
+        </>
       )}
 
       {restTimer && (

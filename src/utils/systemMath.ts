@@ -4,6 +4,7 @@ import {
   ExerciseVariantId,
   HunterRank,
   HunterStats,
+  PenaltyQuestState,
   TitleId,
 } from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
@@ -241,12 +242,34 @@ export function getDailyVariantRotation(
   };
 }
 
+export function isPenaltyEscalated(
+  penaltyQuest: PenaltyQuestState,
+  currentDateKey: string = getLocalDateKey()
+): boolean {
+  if (!penaltyQuest.active) return false;
+  if (penaltyQuest.escalated) return true;
+  return Boolean(
+    penaltyQuest.triggeredDateKey && penaltyQuest.triggeredDateKey !== currentDateKey
+  );
+}
+
+export function getPenaltyFactor(
+  penaltyState: PenaltyQuestState | boolean,
+  currentDateKey: string = getLocalDateKey()
+): number {
+  if (typeof penaltyState === 'boolean') {
+    return penaltyState ? 0.5 : 1.0;
+  }
+  if (!penaltyState.active) return 1.0;
+  return isPenaltyEscalated(penaltyState, currentDateKey) ? 0.25 : 0.5;
+}
+
 export function getSlotBaseXp(
   slot: ExerciseSlot,
   variantId: ExerciseVariantId,
   stats: HunterStats,
   difficulty: DifficultyMode,
-  penaltyActive: boolean,
+  penaltyState: PenaltyQuestState | boolean,
   equippedTitle: TitleId = 'awakened',
   xpBoostActive = false
 ): number {
@@ -271,11 +294,11 @@ export function getSlotBaseXp(
     (titleDef?.xpBonusPct ?? 0) + (titleDef?.strAgiXpBonusPct ?? 0);
 
   const diffFactor = getDifficultyRewardFactor(difficulty);
-  const penaltyFactor = penaltyActive ? 0.5 : 1.0;
+  const penaltyFactor = getPenaltyFactor(penaltyState);
   const boostFactor = xpBoostActive ? 2.0 : 1.0;
 
   return Math.max(
-    4,
+    2,
     Math.round(
       base *
         tier2Mult *
@@ -291,7 +314,7 @@ export function getDailyClearBonusXp(
   currentStreak: number,
   stats: HunterStats,
   difficulty: DifficultyMode,
-  penaltyActive: boolean,
+  penaltyState: PenaltyQuestState | boolean,
   equippedTitle: TitleId = 'awakened',
   xpBoostActive = false
 ): number {
@@ -300,7 +323,7 @@ export function getDailyClearBonusXp(
   const intBonus = getIntelligenceGlobalBonus(stats.intelligence);
   const titleXpBonus = TITLES_BY_ID[equippedTitle]?.xpBonusPct ?? 0;
   const diffFactor = getDifficultyRewardFactor(difficulty);
-  const penaltyFactor = penaltyActive ? 0.5 : 1.0;
+  const penaltyFactor = getPenaltyFactor(penaltyState);
   const boostFactor = xpBoostActive ? 2.0 : 1.0;
 
   return Math.round(
@@ -316,7 +339,7 @@ export function getDailyClearBonusXp(
 export function getDailyClearGold(
   currentStreak: number,
   stats: HunterStats,
-  penaltyActive: boolean,
+  penaltyState: PenaltyQuestState | boolean,
   equippedTitle: TitleId = 'awakened',
   includesRunning = false
 ): number {
@@ -325,10 +348,10 @@ export function getDailyClearGold(
   const agiBonus = includesRunning ? getAgilityEfficiencyBonus(stats.agility) : 0;
   const titleGoldBonus = TITLES_BY_ID[equippedTitle]?.goldBonusPct ?? 0;
   const streakBonus = Math.min(0.25, Math.max(0, currentStreak) * 0.01);
-  const penaltyFactor = penaltyActive ? 0.5 : 1.0;
+  const penaltyFactor = getPenaltyFactor(penaltyState);
 
   return Math.max(
-    10,
+    5,
     Math.round(baseGold * (1 + intBonus + agiBonus + titleGoldBonus + streakBonus) * penaltyFactor)
   );
 }

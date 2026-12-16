@@ -317,6 +317,12 @@ function scheduleSynthesizedCue(soundType: SystemSoundType): void {
         tone(1318.51, 0.22, 0.26, 'sine', 0.86);
         tone(1975.53, 0.34, 0.52, 'sine', 0.9);
         break;
+
+      case 'timer_tick':
+        // Crisp, subtle System metronome tick for final 5..1 countdown
+        tone(1320.0, 0, 0.055, 'sine', 0.42);
+        tone(1760.0, 0.005, 0.035, 'triangle', 0.22);
+        break;
     }
   };
 

@@ -69,6 +69,7 @@ import {
   savePersistentItem,
   SYSTEM_STORAGE_KEY,
 } from '@/src/utils/persistentStorage';
+import { stopNativePedometerConsumer } from '@/src/hooks/usePedometer';
 
 const STORAGE_KEY = SYSTEM_STORAGE_KEY;
 
@@ -243,6 +244,8 @@ function createInitialState(): SystemState {
     penaltyQuest: {
       active: false,
       triggeredDateKey: null,
+      previousStreak: 0,
+      escalated: false,
       tasks: {
         mobilityMinutes: 0,
         mobilityTarget: 10,
@@ -382,6 +385,22 @@ function normalizeSystemState(raw: SystemState): SystemState {
     dailyHabits: normalizedDailyHabits,
     hiddenQuest: raw.hiddenQuest ?? null,
     bossRaid: raw.bossRaid ?? createInitialBossRaid(),
+    penaltyQuest: {
+      active: Boolean(raw.penaltyQuest?.active),
+      triggeredDateKey: raw.penaltyQuest?.triggeredDateKey ?? null,
+      previousStreak:
+        typeof raw.penaltyQuest?.previousStreak === 'number' &&
+        Number.isFinite(raw.penaltyQuest.previousStreak)
+          ? Math.max(0, Math.floor(raw.penaltyQuest.previousStreak))
+          : 0,
+      escalated: Boolean(raw.penaltyQuest?.escalated),
+      tasks: {
+        mobilityMinutes: raw.penaltyQuest?.tasks?.mobilityMinutes ?? 0,
+        mobilityTarget: raw.penaltyQuest?.tasks?.mobilityTarget ?? 10,
+        walkSteps: raw.penaltyQuest?.tasks?.walkSteps ?? 0,
+        walkTargetSteps: raw.penaltyQuest?.tasks?.walkTargetSteps ?? 1500,
+      },
+    },
     inventory: {
       ...base.inventory,
       ...(raw.inventory ?? {}),
@@ -482,7 +501,24 @@ function processDayRollover(
         ? 'Kazneni tajmer je preskočen dok je Skriveni Mod bio aktivan.'
         : 'Penalty timer bypassed while Stealth Mode was active.',
     };
-  } else if (missedPreviousDay && !state.penaltyQuest.active) {
+  } else if (state.penaltyQuest.active) {
+    // Unresolved Penalty rolled over to a second+ day: streak stays 0 and penalty escalates to -75%
+    nextProfile.currentStreak = 0;
+    nextProfile.fatigueShields.streakCycleDays = 0;
+    nextPenalty = {
+      ...state.penaltyQuest,
+      previousStreak: 0,
+      escalated: true,
+    };
+    rolloverAlert = {
+      id: `penalty-escalated-${Date.now()}`,
+      tone: 'warning',
+      title: isBs ? 'Kaznena Zona Eskalirala (-75%)' : 'Penalty Zone Escalated (-75%)',
+      message: isBs
+        ? 'Kazneni Oporavak nije završen istog dana. Kazna je sada -75% XP i Golda dok ga ne završiš.'
+        : 'Penalty Recovery was not cleared on day one. Rewards are now reduced by 75% until cleared.',
+    };
+  } else if (missedPreviousDay) {
     if (nextProfile.fatigueShields.current > 0) {
       nextProfile.fatigueShields.current -= 1;
       nextProfile.systemStones = nextProfile.fatigueShields.current;
@@ -495,11 +531,14 @@ function processDayRollover(
           : `Vitality protected your ${nextProfile.currentStreak}d streak and prevented the Penalty Zone.`,
       };
     } else {
+      const lostStreak = nextProfile.currentStreak;
       nextProfile.currentStreak = 0;
       nextProfile.fatigueShields.streakCycleDays = 0;
       nextPenalty = {
         active: true,
         triggeredDateKey: targetDateKey,
+        previousStreak: lostStreak,
+        escalated: false,
         tasks: {
           mobilityMinutes: 0,
           mobilityTarget: 10,
@@ -514,13 +553,18 @@ function processDayRollover(
           lastCompletedDateKey: null,
         };
       }
+      const redeemableDays = Math.floor(lostStreak / 2);
       rolloverAlert = {
         id: `penalty-${Date.now()}`,
         tone: 'warning',
         title: isBs ? 'Kaznena Zona Aktivirana' : 'Penalty Zone Activated',
         message: isBs
-          ? 'Prethodni Dnevni Quest je istekao bez Štita od Umora. Završi Kazneni Oporavak za puni XP i Gold.'
-          : 'Previous Daily Quest expired without a Fatigue Shield. Complete Penalty Recovery to restore full XP & Gold.',
+          ? redeemableDays > 0
+            ? `Quest je istekao bez Štita. Završi Kazneni Oporavak danas da vratiš +${redeemableDays}d streaka (50%) i izbjegneš -75% kaznu.`
+            : 'Prethodni Dnevni Quest je istekao bez Štita od Umora. Završi Kazneni Oporavak danas ili kazna raste na -75%.'
+          : redeemableDays > 0
+            ? `Daily Quest expired without a Shield. Clear Penalty Recovery today to restore +${redeemableDays}d streak (50%) and prevent -75% escalation.`
+            : 'Previous Daily Quest expired without a Fatigue Shield. Clear Penalty Recovery today or rewards drop by 75% tomorrow.',
       };
     }
   } else {
@@ -1160,7 +1204,7 @@ export function useSystemState() {
             currentSlot.variantId,
             nextProfile.stats,
             nextProfile.difficulty,
-            prev.penaltyQuest.active,
+            prev.penaltyQuest,
             prev.titles.equipped,
             xpBoostActive
           );
@@ -1307,7 +1351,7 @@ export function useSystemState() {
             currentSlot.variantId,
             nextProfile.stats,
             nextProfile.difficulty,
-            prev.penaltyQuest.active,
+            prev.penaltyQuest,
             prev.titles.equipped,
             xpBoostActive
           );
@@ -1468,7 +1512,7 @@ export function useSystemState() {
         prev.profile.currentStreak,
         prev.profile.stats,
         prev.profile.difficulty,
-        prev.penaltyQuest.active,
+        prev.penaltyQuest,
         prev.titles.equipped,
         xpBoostActive
       );
@@ -1477,7 +1521,7 @@ export function useSystemState() {
       const goldEarned = getDailyClearGold(
         prev.profile.currentStreak,
         prev.profile.stats,
-        prev.penaltyQuest.active,
+        prev.penaltyQuest,
         prev.titles.equipped,
         includesRunning
       );
@@ -2011,17 +2055,51 @@ export function useSystemState() {
 
         const nextUnlocked = new Set<TitleId>(prev.titles.unlocked);
         let nextPenaltiesCleared = prev.profile.highscores.penaltiesCleared;
+        let nextStreak = prev.profile.currentStreak;
+        let nextLongestStreak = prev.profile.highscores.longestStreak;
+        const nextFatigue = { ...prev.profile.fatigueShields };
 
         if (isResolved) {
           nextPenaltiesCleared += 1;
           nextUnlocked.add('overcame_adversity');
+
+          const todayKey = getLocalDateKey();
+          const isSameDayRedemption =
+            !prev.penaltyQuest.escalated &&
+            prev.penaltyQuest.triggeredDateKey === todayKey;
+          const prevStreakValue = Math.max(0, prev.penaltyQuest.previousStreak ?? 0);
+          const restoredStreak = isSameDayRedemption
+            ? Math.floor(prevStreakValue / 2)
+            : 0;
+
+          if (restoredStreak > 0) {
+            nextStreak = prev.profile.currentStreak + restoredStreak;
+            nextLongestStreak = Math.max(nextLongestStreak, nextStreak);
+            nextFatigue.streakCycleDays = nextStreak % 7;
+          }
+
           const isBs = prev.profile.language === 'bs';
           clearedAlert = {
             tone: 'success',
-            title: isBs ? 'Kazneni Oporavak Završen' : 'Penalty Recovery Complete',
+            soundType: 'quest_complete',
+            title: isBs
+              ? isSameDayRedemption && restoredStreak > 0
+                ? 'Iskupljenje Istog Dana · Oporavak Završen'
+                : 'Kazneni Oporavak Završen'
+              : isSameDayRedemption && restoredStreak > 0
+                ? 'Same-Day Redemption · Recovery Complete'
+                : 'Penalty Recovery Complete',
             message: isBs
-              ? 'Puni XP vraćen. Otključana titula: "Onaj Koji Je Savladao Nedaću".'
-              : 'Full XP rate restored. Title unlocked: "One Who Overcame Adversity".',
+              ? `${
+                  restoredStreak > 0
+                    ? `Vraćeno +${restoredStreak} dana streaka (50%). `
+                    : ''
+                }Puni XP i Gold vraćeni. Otključana titula: "Onaj Koji Je Savladao Nedaću".`
+              : `${
+                  restoredStreak > 0
+                    ? `Restored +${restoredStreak}-day streak (50%). `
+                    : ''
+                }Full XP & Gold rate restored. Title unlocked: "One Who Overcame Adversity".`,
           };
         }
 
@@ -2029,8 +2107,11 @@ export function useSystemState() {
           ...prev,
           profile: {
             ...prev.profile,
+            currentStreak: nextStreak,
+            fatigueShields: nextFatigue,
             highscores: {
               ...prev.profile.highscores,
+              longestStreak: nextLongestStreak,
               penaltiesCleared: nextPenaltiesCleared,
             },
           },
@@ -2038,15 +2119,23 @@ export function useSystemState() {
             ...prev.titles,
             unlocked: Array.from(nextUnlocked),
           },
-          penaltyQuest: {
-            ...prev.penaltyQuest,
-            active: !isResolved,
-            tasks,
-          },
+          penaltyQuest: isResolved
+            ? {
+                active: false,
+                triggeredDateKey: null,
+                previousStreak: 0,
+                escalated: false,
+                tasks,
+              }
+            : {
+                ...prev.penaltyQuest,
+                tasks,
+              },
         };
       });
 
       if (clearedAlert) {
+        void stopNativePedometerConsumer('penalty_walk');
         pushAlert(clearedAlert);
       }
     },
@@ -2192,7 +2281,7 @@ export function useSystemState() {
             currentSlot.variantId,
             nextProfile.stats,
             nextProfile.difficulty,
-            prev.penaltyQuest.active,
+            prev.penaltyQuest,
             prev.titles.equipped,
             xpBoostActive
           );

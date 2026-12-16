@@ -12,7 +12,6 @@ import {
   Eye,
   HeartPulse,
   Moon,
-  ShieldAlert,
   Shuffle,
   Skull,
   Timer,
@@ -40,6 +39,8 @@ import { ProgressRing } from '@/src/components/ui/ProgressRing';
 import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 import { JumpRopeCard } from '@/src/components/ui/JumpRopeCard';
+import { PenaltyRecoveryCard } from '@/src/components/ui/PenaltyRecoveryCard';
+import { ExerciseCountdownTimer } from '@/src/components/ui/ExerciseCountdownTimer';
 import { TappableName } from '@/src/components/ui/TappableName';
 import { RestTimerController } from '@/src/hooks/useRestTimer';
 
@@ -197,14 +198,14 @@ export function QuestScreen({
     profile.currentStreak,
     profile.stats,
     profile.difficulty,
-    penaltyQuest.active,
+    penaltyQuest,
     titles.equipped,
     xpBoostActive
   );
   const potentialClearGold = getDailyClearGold(
     profile.currentStreak,
     profile.stats,
-    penaltyQuest.active,
+    penaltyQuest,
     titles.equipped,
     dailyQuest.slots.cardio_run.variantId === 'running'
   );
@@ -466,20 +467,48 @@ export function QuestScreen({
           />
 
           {hiddenQuest.status === 'active' ? (
-            <div className="flex items-center gap-2 mt-3">
-              {hiddenQuest.increments.map((amt) => (
-                <ActionButton
-                  key={amt}
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => onLogHiddenQuest(amt)}
-                  className="flex-1 tabular-nums"
-                >
-                  +{amt}
-                  {hiddenQuest.unit === 's' ? t.common.unitsShort.s : ''}
-                </ActionButton>
-              ))}
-            </div>
+            hiddenQuest.unit === 's' ? (
+              <div className="mt-3">
+                <ExerciseCountdownTimer
+                  storageKey={`hidden-${hiddenQuest.id}`}
+                  durationSeconds={Math.max(5, hiddenQuest.targetValue - hiddenQuest.completedValue)}
+                  language={language}
+                  defaultPrepEnabled={true}
+                  disabled={false}
+                  onComplete={(completedSec) => onLogHiddenQuest(completedSec)}
+                  manualControls={
+                    <div className="flex items-center gap-2">
+                      {hiddenQuest.increments.map((amt) => (
+                        <ActionButton
+                          key={amt}
+                          size="sm"
+                          variant="secondary"
+                          onClick={() => onLogHiddenQuest(amt)}
+                          className="flex-1 tabular-nums"
+                        >
+                          +{amt}
+                          {t.common.unitsShort.s}
+                        </ActionButton>
+                      ))}
+                    </div>
+                  }
+                />
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 mt-3">
+                {hiddenQuest.increments.map((amt) => (
+                  <ActionButton
+                    key={amt}
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onLogHiddenQuest(amt)}
+                    className="flex-1 tabular-nums"
+                  >
+                    +{amt}
+                  </ActionButton>
+                ))}
+              </div>
+            )
           ) : (
             <div className="mt-2.5 text-[12px] font-semibold text-[var(--sys-accent-text)]">
               {hiddenQuest.status === 'completed'
@@ -555,85 +584,11 @@ export function QuestScreen({
 
       {/* Penalty Zone Recovery Card */}
       {penaltyQuest.active && (
-        <SystemCard tone="danger">
-          <div className="flex items-start gap-3 mb-3">
-            <div className="w-10 h-10 rounded-[4px] bg-[#EF4444]/10 border border-[#EF4444]/40 text-[#EF4444] flex items-center justify-center shrink-0">
-              <ShieldAlert size={18} strokeWidth={1.75} />
-            </div>
-            <div>
-              <h2 className="text-[15px] font-bold text-[#EF4444]">{t.quest.penaltyTitle}</h2>
-              <p className="text-[12px] text-slate-600 dark:text-slate-400 mt-0.5 leading-relaxed">
-                {t.quest.penaltyDesc}
-              </p>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-[#EF4444]/20">
-            <div>
-              <div className="flex items-center justify-between text-[13px] mb-1.5">
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  {t.quest.penaltyMobility}
-                </span>
-                <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                  {penaltyQuest.tasks.mobilityMinutes} / {penaltyQuest.tasks.mobilityTarget}{' '}
-                  {t.quest.minUnit}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ActionButton
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1 tabular-nums"
-                  disabled={penaltyQuest.tasks.mobilityMinutes >= penaltyQuest.tasks.mobilityTarget}
-                  onClick={() => onLogPenaltyTask('mobility', 5)}
-                >
-                  +5 {t.quest.minUnit}
-                </ActionButton>
-                <ActionButton
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1 tabular-nums"
-                  disabled={penaltyQuest.tasks.mobilityMinutes >= penaltyQuest.tasks.mobilityTarget}
-                  onClick={() => onLogPenaltyTask('mobility', 10)}
-                >
-                  +10 {t.quest.minUnit}
-                </ActionButton>
-              </div>
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between text-[13px] mb-1.5">
-                <span className="font-semibold text-slate-900 dark:text-white">
-                  {t.quest.penaltyWalk}
-                </span>
-                <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                  {penaltyQuest.tasks.walkSteps.toLocaleString()} /{' '}
-                  {penaltyQuest.tasks.walkTargetSteps.toLocaleString()} {t.quest.stepsUnit}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <ActionButton
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1 tabular-nums"
-                  disabled={penaltyQuest.tasks.walkSteps >= penaltyQuest.tasks.walkTargetSteps}
-                  onClick={() => onLogPenaltyTask('walk', 500)}
-                >
-                  +500 {t.quest.stepsUnit}
-                </ActionButton>
-                <ActionButton
-                  size="sm"
-                  variant="secondary"
-                  className="flex-1 tabular-nums"
-                  disabled={penaltyQuest.tasks.walkSteps >= penaltyQuest.tasks.walkTargetSteps}
-                  onClick={() => onLogPenaltyTask('walk', 1000)}
-                >
-                  +1,000 {t.quest.stepsUnit}
-                </ActionButton>
-              </div>
-            </div>
-          </div>
-        </SystemCard>
+        <PenaltyRecoveryCard
+          penaltyQuest={penaltyQuest}
+          language={language}
+          onLogPenaltyTask={onLogPenaltyTask}
+        />
       )}
 
       {/* Daily Clear Claim Banner */}

@@ -72,6 +72,7 @@ export function RunningPedometerCard({
   }, [slotProgress.completedValue]);
 
   const pedometer = usePedometer({
+    consumerId: 'daily_running',
     disabled: locked,
     completedValue: slotProgress.completedValue,
     targetValue: slotProgress.targetValue,
