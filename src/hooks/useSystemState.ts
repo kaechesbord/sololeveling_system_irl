@@ -7,12 +7,18 @@ import {
   DailyHabitsState,
   DailyQuestState,
   DifficultyMode,
+  DungeonGateState,
+  EquipmentId,
+  EquipmentSlotId,
   ExerciseSlot,
   ExerciseVariantId,
   HiddenQuestState,
+  InstantDungeonCardioMode,
+  InstantDungeonId,
   JobChangeState,
   Language,
   ReminderSchedule,
+  SecretQuestReveal,
   ShopItemId,
   SlotProgress,
   StatKey,
@@ -26,16 +32,29 @@ import {
 } from '@/src/types/system';
 import { getTranslations } from '@/src/i18n/translations';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
-import { HIDDEN_QUEST_TEMPLATES, SHOP_ITEMS, TITLES_BY_ID } from '@/src/data/rpgData';
+import {
+  EQUIPMENT_BY_ID,
+  HIDDEN_QUEST_TEMPLATES,
+  INSTANT_DUNGEON_BY_ID,
+  INSTANT_DUNGEON_FULL_REWARD_CAP,
+  SHOP_ITEMS,
+  TITLES_BY_ID,
+} from '@/src/data/rpgData';
 import {
   applyXpAndLevelUp,
   BASE_STAT_VALUE,
+  computeGearBonuses,
+  createRandomDungeonGate,
+  EMPTY_EQUIPPED_GEAR,
   getAgilityEfficiencyBonus,
   getCountdownToMidnight,
   getDailyClearBonusXp,
   getDailyClearGold,
   getDailyVariantRotation,
+  getEffectiveStats,
+  getGateRandomSpawnChance,
   getHiddenQuestChance,
+  getHunterRank,
   getIntelligenceGlobalBonus,
   getLocalDateKey,
   getMaxFatigueShields,
@@ -44,6 +63,7 @@ import {
   getYesterdayDateKey,
   INTEL_PROGRESS_PER_STAT,
   MAX_DAILY_REST_REWARDS,
+  meetsGateRankRequirement,
   SENSE_PROGRESS_PER_STAT,
   VITALITY_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
@@ -240,7 +260,12 @@ function createInitialState(): SystemState {
       sleepMet: false,
     },
     hiddenQuest: null,
+    hiddenQuestTriggeredToday: false,
+    instantDungeonsClearedToday: 0,
+    activeInstantDungeon: null,
+    overlimitProgress: {},
     bossRaid: createInitialBossRaid(),
+    activeGate: null,
     penaltyQuest: {
       active: false,
       triggeredDateKey: null,
@@ -259,9 +284,13 @@ function createInitialState(): SystemState {
       blessed_box: 0,
       dungeon_key: 0,
       elixir_of_life: 0,
+      xp_potion: 0,
     },
+    equipment: { ...EMPTY_EQUIPPED_GEAR },
+    ownedGear: {},
     activeEffects: {
       xpBoostUntil: null,
+      xpPotionUntil: null,
       stealthUntil: null,
       restPassDateKey: null,
     },
@@ -291,7 +320,36 @@ function normalizeSystemState(raw: SystemState): SystemState {
     intelligence: rawStats.intelligence ?? rawStats.discipline ?? BASE_STAT_VALUE,
   };
 
-  const maxShields = getMaxFatigueShields(migratedStats.vitality);
+  const normalizedEquipment = {
+    ...EMPTY_EQUIPPED_GEAR,
+  };
+  const rawEq = (raw as Partial<SystemState>).equipment;
+  (Object.keys(EMPTY_EQUIPPED_GEAR) as EquipmentSlotId[]).forEach((slot) => {
+    const candidate = rawEq?.[slot];
+    if (candidate && EQUIPMENT_BY_ID[candidate] && EQUIPMENT_BY_ID[candidate].slot === slot) {
+      normalizedEquipment[slot] = candidate;
+    }
+  });
+
+  const normalizedOwnedGear: Partial<Record<EquipmentId, number>> = {};
+  const rawOwned = (raw as Partial<SystemState>).ownedGear;
+  if (rawOwned && typeof rawOwned === 'object') {
+    (Object.keys(rawOwned) as EquipmentId[]).forEach((id) => {
+      const count = Number(rawOwned[id]);
+      if (EQUIPMENT_BY_ID[id] && Number.isFinite(count) && count > 0) {
+        normalizedOwnedGear[id] = Math.floor(count);
+      }
+    });
+  }
+  (Object.values(normalizedEquipment) as (EquipmentId | null)[]).forEach((equippedId) => {
+    if (equippedId && (normalizedOwnedGear[equippedId] ?? 0) < 1) {
+      normalizedOwnedGear[equippedId] = 1;
+    }
+  });
+
+  const gearBonuses = computeGearBonuses(normalizedEquipment);
+  const effectiveVit = migratedStats.vitality + gearBonuses.stats.vitality;
+  const maxShields = getMaxFatigueShields(effectiveVit, gearBonuses.bonusFatigueShields);
   const legacyStones = raw.profile?.systemStones ?? 1;
   const migratedShields = raw.profile?.fatigueShields ?? {
     current: Math.max(0, Math.min(maxShields, legacyStones)),
@@ -384,7 +442,18 @@ function normalizeSystemState(raw: SystemState): SystemState {
     },
     dailyHabits: normalizedDailyHabits,
     hiddenQuest: raw.hiddenQuest ?? null,
+    hiddenQuestTriggeredToday: Boolean(
+      (raw as Partial<SystemState>).hiddenQuestTriggeredToday
+    ),
+    instantDungeonsClearedToday:
+      typeof (raw as Partial<SystemState>).instantDungeonsClearedToday === 'number' &&
+      Number.isFinite((raw as Partial<SystemState>).instantDungeonsClearedToday)
+        ? Math.max(0, Math.floor((raw as Partial<SystemState>).instantDungeonsClearedToday!))
+        : 0,
+    activeInstantDungeon: (raw as Partial<SystemState>).activeInstantDungeon ?? null,
+    overlimitProgress: (raw as Partial<SystemState>).overlimitProgress ?? {},
     bossRaid: raw.bossRaid ?? createInitialBossRaid(),
+    activeGate: (raw as Partial<SystemState>).activeGate ?? null,
     penaltyQuest: {
       active: Boolean(raw.penaltyQuest?.active),
       triggeredDateKey: raw.penaltyQuest?.triggeredDateKey ?? null,
@@ -405,6 +474,8 @@ function normalizeSystemState(raw: SystemState): SystemState {
       ...base.inventory,
       ...(raw.inventory ?? {}),
     },
+    equipment: normalizedEquipment,
+    ownedGear: normalizedOwnedGear,
     activeEffects: {
       ...base.activeEffects,
       ...(raw.activeEffects ?? {}),
@@ -425,23 +496,33 @@ function processDayRollover(
   rolloverAlert: SystemAlert | null;
 } {
   const now = new Date();
+  const nowMs = now.getTime();
   let nextHidden = state.hiddenQuest;
   if (nextHidden && nextHidden.dateKey !== targetDateKey) {
     nextHidden = null;
   }
 
   let nextBoss = state.bossRaid;
-  if (nextBoss.active && nextBoss.expiresAt && now.getTime() > nextBoss.expiresAt && !nextBoss.claimed) {
+  if (nextBoss.active && nextBoss.expiresAt && nowMs > nextBoss.expiresAt && !nextBoss.claimed) {
     nextBoss = createInitialBossRaid();
   }
 
+  let nextGate: DungeonGateState | null = state.activeGate ?? null;
+  if (nextGate && nowMs >= nextGate.expiresAt) {
+    nextGate = null;
+  }
+
   const stealthActive =
-    state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > now.getTime();
+    state.activeEffects.stealthUntil !== null && state.activeEffects.stealthUntil > nowMs;
   const nextEffects = {
     ...state.activeEffects,
     xpBoostUntil:
-      state.activeEffects.xpBoostUntil && state.activeEffects.xpBoostUntil > now.getTime()
+      state.activeEffects.xpBoostUntil && state.activeEffects.xpBoostUntil > nowMs
         ? state.activeEffects.xpBoostUntil
+        : null,
+    xpPotionUntil:
+      state.activeEffects.xpPotionUntil && state.activeEffects.xpPotionUntil > nowMs
+        ? state.activeEffects.xpPotionUntil
         : null,
     stealthUntil: stealthActive ? state.activeEffects.stealthUntil : null,
   };
@@ -452,6 +533,7 @@ function processDayRollover(
         ...state,
         hiddenQuest: nextHidden,
         bossRaid: nextBoss,
+        activeGate: nextGate,
         activeEffects: nextEffects,
       },
       rolloverAlert: null,
@@ -578,6 +660,17 @@ function processDayRollover(
     };
   }
 
+  const gearBonuses = computeGearBonuses(state.equipment);
+  const effectiveStats = getEffectiveStats(nextProfile.stats, gearBonuses);
+
+  if (
+    !nextGate &&
+    !nextPenalty.active &&
+    Math.random() <= getGateRandomSpawnChance(effectiveStats.sense)
+  ) {
+    nextGate = createRandomDungeonGate(nextProfile.level, effectiveStats.sense, nowMs);
+  }
+
   const nextDaily = createDailyQuestForDate(
     targetDateKey,
     nextProfile.level,
@@ -599,7 +692,11 @@ function processDayRollover(
         sleepMet: false,
       },
       hiddenQuest: null,
+      hiddenQuestTriggeredToday: false,
+      instantDungeonsClearedToday: 0,
+      overlimitProgress: {},
       bossRaid: nextBoss,
+      activeGate: nextGate,
       penaltyQuest: nextPenalty,
       activeEffects: {
         ...nextEffects,
@@ -654,7 +751,9 @@ function maybeSpawnHiddenQuest(
     return { hiddenQuest: null, triggered: false };
   }
 
-  const chance = getHiddenQuestChance(state.profile.stats.sense, state.titles.equipped);
+  const effectiveSense =
+    state.profile.stats.sense + computeGearBonuses(state.equipment).stats.sense;
+  const chance = getHiddenQuestChance(effectiveSense, state.titles.equipped);
   if (Math.random() > chance) {
     return { hiddenQuest: null, triggered: false };
   }
@@ -672,6 +771,8 @@ export function useSystemState() {
     getPushPermissionState()
   );
   const [lastBlessedReward, setLastBlessedReward] = useState<BlessedBoxReward | null>(null);
+  const [lastSecretQuestReveal, setLastSecretQuestReveal] =
+    useState<SecretQuestReveal | null>(null);
   const stateRef = useRef<SystemState>(state);
   stateRef.current = state;
 
@@ -700,6 +801,10 @@ export function useSystemState() {
 
   const clearBlessedReward = useCallback(() => {
     setLastBlessedReward(null);
+  }, []);
+
+  const clearSecretQuestReveal = useCallback(() => {
+    setLastSecretQuestReveal(null);
   }, []);
 
   const enablePushNotifications = useCallback(async () => {
@@ -825,7 +930,9 @@ export function useSystemState() {
     if (pushPermission !== 'granted') return;
 
     if (!state.dailyQuest.scheduledSuddenQuestRolled) {
-      const chance = getHiddenQuestChance(state.profile.stats.sense, state.titles.equipped);
+      const effectiveSense =
+        state.profile.stats.sense + computeGearBonuses(state.equipment).stats.sense;
+      const chance = getHiddenQuestChance(effectiveSense, state.titles.equipped);
       const nowDate = new Date(now);
       const endOfDayCap = new Date(nowDate);
       endOfDayCap.setHours(21, 30, 0, 0);
@@ -881,6 +988,7 @@ export function useSystemState() {
     state.dailyQuest.scheduledSuddenQuestAt,
     state.dailyQuest.scheduledSuddenQuestRolled,
     state.dailyQuest.senseRollAttempted,
+    state.equipment,
     state.hiddenQuest,
     state.profile.language,
     state.profile.stats.sense,
@@ -1013,7 +1121,7 @@ export function useSystemState() {
           }
         }
 
-        // Clear expired 2x XP boost
+        // Clear expired 2x XP boost & XP Potion
         if (
           updated.activeEffects.xpBoostUntil &&
           nowMs >= updated.activeEffects.xpBoostUntil
@@ -1021,6 +1129,25 @@ export function useSystemState() {
           updated = {
             ...updated,
             activeEffects: { ...updated.activeEffects, xpBoostUntil: null },
+          };
+          changed = true;
+        }
+        if (
+          updated.activeEffects.xpPotionUntil &&
+          nowMs >= updated.activeEffects.xpPotionUntil
+        ) {
+          updated = {
+            ...updated,
+            activeEffects: { ...updated.activeEffects, xpPotionUntil: null },
+          };
+          changed = true;
+        }
+
+        // Expire unentered or timed-out Dungeon Gate
+        if (updated.activeGate && nowMs >= updated.activeGate.expiresAt) {
+          updated = {
+            ...updated,
+            activeGate: null,
           };
           changed = true;
         }
@@ -1134,10 +1261,11 @@ export function useSystemState() {
     (slot: ExerciseSlot, computeTargetValue: (currentCompleted: number) => number) => {
       let gainedLevelAlert: Omit<SystemAlert, 'id'> | null = null;
       let hiddenQuestAlert: Omit<SystemAlert, 'id'> | null = null;
+      let secretQuestAlert: Omit<SystemAlert, 'id'> | null = null;
+      let secretRevealOutcome: SecretQuestReveal | null = null;
       let slotCompletedNoLevelUp = false;
 
       setState((prev) => {
-        if (prev.dailyQuest.dailyClearClaimed) return prev;
         const currentSlot = prev.dailyQuest.slots[slot];
         const meta = EXERCISE_CATALOG[currentSlot.variantId];
         const clampedNext = Math.max(
@@ -1148,7 +1276,9 @@ export function useSystemState() {
         if (clampedNext === currentSlot.completedValue) return prev;
 
         const actualDiff = clampedNext - currentSlot.completedValue;
-        const hitTargetNow = clampedNext >= currentSlot.targetValue && !currentSlot.xpAwarded;
+        const alreadyClaimedDaily = prev.dailyQuest.dailyClearClaimed;
+        const hitTargetNow =
+          !alreadyClaimedDaily && clampedNext >= currentSlot.targetValue && !currentSlot.xpAwarded;
 
         const nextProfile = { ...prev.profile };
         const nextHighscores = { ...prev.profile.highscores };
@@ -1195,18 +1325,29 @@ export function useSystemState() {
         nextProfile.highscores = nextHighscores;
 
         let nextJobChange = prev.jobChangeState;
+        let nextInventory = prev.inventory;
+        let nextUnlockedTitles = prev.titles.unlocked;
+        let nextHiddenTriggeredToday = Boolean(prev.hiddenQuestTriggeredToday);
+
+        const nowMs = Date.now();
+        const xpBoostActive =
+          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs;
+        const xpPotionActive =
+          prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs;
+        const gearBonuses = computeGearBonuses(prev.equipment);
+        const effectiveStats = getEffectiveStats(nextProfile.stats, gearBonuses);
 
         if (hitTargetNow) {
-          const xpBoostActive =
-            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
           const baseXp = getSlotBaseXp(
             slot,
             currentSlot.variantId,
-            nextProfile.stats,
+            effectiveStats,
             nextProfile.difficulty,
             prev.penaltyQuest,
             prev.titles.equipped,
-            xpBoostActive
+            xpBoostActive,
+            xpPotionActive,
+            gearBonuses
           );
           const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
           nextProfile.level = leveled.newLevel;
@@ -1240,7 +1381,7 @@ export function useSystemState() {
         let nextHiddenQuest = prev.hiddenQuest;
         let senseRollAttempted = prev.dailyQuest.senseRollAttempted;
         let nextScheduledSuddenAt = prev.dailyQuest.scheduledSuddenQuestAt ?? null;
-        if (!senseRollAttempted && actualDiff > 0) {
+        if (!alreadyClaimedDaily && !senseRollAttempted && actualDiff > 0) {
           senseRollAttempted = true;
           nextScheduledSuddenAt = null;
           const rolled = maybeSpawnHiddenQuest(prev, false);
@@ -1258,6 +1399,92 @@ export function useSystemState() {
           }
         }
 
+        // Truly hidden Secret Quest check: silently triggers when ALL 4 Daily Quest slots hit >= 200%
+        const allDoubled = (Object.values(updatedSlots) as SlotProgress[]).every(
+          (s) => s.targetValue > 0 && s.completedValue >= s.targetValue * 2
+        );
+
+        if (allDoubled && !nextHiddenTriggeredToday) {
+          nextHiddenTriggeredToday = true;
+
+          const includesRunning = updatedSlots.cardio_run.variantId === 'running';
+          const computedDailyXp = getDailyClearBonusXp(
+            nextProfile.currentStreak,
+            effectiveStats,
+            nextProfile.difficulty,
+            prev.penaltyQuest,
+            prev.titles.equipped,
+            xpBoostActive,
+            xpPotionActive,
+            gearBonuses
+          );
+          const computedDailyGold = getDailyClearGold(
+            nextProfile.currentStreak,
+            effectiveStats,
+            prev.penaltyQuest,
+            prev.titles.equipped,
+            includesRunning,
+            gearBonuses
+          );
+
+          const bonusXp =
+            alreadyClaimedDaily && prev.dailyQuest.claimedXpAmount > 0
+              ? prev.dailyQuest.claimedXpAmount
+              : computedDailyXp;
+          const bonusGold =
+            alreadyClaimedDaily && (prev.dailyQuest.claimedGoldAmount ?? 0) > 0
+              ? (prev.dailyQuest.claimedGoldAmount ?? computedDailyGold)
+              : computedDailyGold;
+
+          const secretLeveled = applyXpAndLevelUp(
+            nextProfile.level,
+            nextProfile.currentXp,
+            bonusXp
+          );
+          nextProfile.level = secretLeveled.newLevel;
+          nextProfile.currentXp = secretLeveled.newXp;
+          nextProfile.totalXpEarned += bonusXp;
+          nextProfile.gold += bonusGold;
+          nextProfile.statPointsAvailable += secretLeveled.statPointsGained;
+
+          if (secretLeveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+            nextJobChange = { ...nextJobChange, status: 'available' };
+          }
+
+          nextInventory = {
+            ...prev.inventory,
+            blessed_box: (prev.inventory.blessed_box ?? 0) + 1,
+          };
+
+          const hadLimitBreaker = prev.titles.unlocked.includes('limit_breaker');
+          if (!hadLimitBreaker) {
+            nextUnlockedTitles = [...prev.titles.unlocked, 'limit_breaker'];
+          }
+
+          const t = getTranslations(nextProfile.language);
+          secretRevealOutcome = {
+            id: `secret-${nowMs}`,
+            title: t.quest.secretQuest.title,
+            message: t.quest.secretQuest.message,
+            xpReward: bonusXp,
+            goldReward: bonusGold,
+            blessedBoxAdded: 1,
+            titleUnlockedNow: !hadLimitBreaker,
+          };
+
+          secretQuestAlert = {
+            tone: 'success',
+            soundType: 'none',
+            title: t.quest.secretQuest.title,
+            message: t.quest.secretQuest.message,
+          };
+        }
+
+        const updatedOverlimitProgress = {
+          ...(prev.overlimitProgress ?? {}),
+          [slot]: Math.max(0, clampedNext - currentSlot.targetValue),
+        };
+
         return {
           ...prev,
           profile: nextProfile,
@@ -1269,11 +1496,31 @@ export function useSystemState() {
             scheduledSuddenQuestAt: nextScheduledSuddenAt,
           },
           hiddenQuest: nextHiddenQuest,
+          hiddenQuestTriggeredToday: nextHiddenTriggeredToday,
+          overlimitProgress: updatedOverlimitProgress,
+          inventory: nextInventory,
+          titles:
+            nextUnlockedTitles === prev.titles.unlocked
+              ? prev.titles
+              : { ...prev.titles, unlocked: nextUnlockedTitles },
           jobChangeState: nextJobChange,
         };
       });
 
-      if (gainedLevelAlert) {
+      if (secretRevealOutcome && secretQuestAlert) {
+        const sqReveal = secretRevealOutcome as SecretQuestReveal;
+        const sqAlert = secretQuestAlert as Omit<SystemAlert, 'id'>;
+        playSystemSound('secret_quest');
+        pushAlert(sqAlert);
+        setLastSecretQuestReveal(sqReveal);
+        dispatchPushNotification({
+          title: sqAlert.title,
+          body: sqAlert.message,
+          tag: 'secret-quest',
+          urgent: true,
+          soundType: 'secret_quest',
+        });
+      } else if (gainedLevelAlert) {
         pushAlert(gainedLevelAlert);
       } else if (slotCompletedNoLevelUp) {
         playSystemSound('quest_complete');
@@ -1344,16 +1591,23 @@ export function useSystemState() {
         let nextJobChange = prev.jobChangeState;
 
         if (hitTargetNow) {
+          const nowMs = Date.now();
           const xpBoostActive =
-            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
+            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs;
+          const xpPotionActive =
+            prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs;
+          const gearBonuses = computeGearBonuses(prev.equipment);
+          const effectiveStats = getEffectiveStats(nextProfile.stats, gearBonuses);
           const baseXp = getSlotBaseXp(
             slot,
             currentSlot.variantId,
-            nextProfile.stats,
+            effectiveStats,
             nextProfile.difficulty,
             prev.penaltyQuest,
             prev.titles.equipped,
-            xpBoostActive
+            xpBoostActive,
+            xpPotionActive,
+            gearBonuses
           );
           const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
           nextProfile.level = leveled.newLevel;
@@ -1504,30 +1758,41 @@ export function useSystemState() {
       if (!allDone) return prev;
 
       const now = new Date();
+      const nowMs = now.getTime();
       const isBefore10Am = now.getHours() < 10;
       const xpBoostActive =
-        prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > now.getTime();
+        prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs;
+      const xpPotionActive =
+        prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs;
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
 
       const bonusXp = getDailyClearBonusXp(
         prev.profile.currentStreak,
-        prev.profile.stats,
+        effectiveStats,
         prev.profile.difficulty,
         prev.penaltyQuest,
         prev.titles.equipped,
-        xpBoostActive
+        xpBoostActive,
+        xpPotionActive,
+        gearBonuses
       );
 
       const includesRunning = prev.dailyQuest.slots.cardio_run.variantId === 'running';
       const goldEarned = getDailyClearGold(
         prev.profile.currentStreak,
-        prev.profile.stats,
+        effectiveStats,
         prev.penaltyQuest,
         prev.titles.equipped,
-        includesRunning
+        includesRunning,
+        gearBonuses
       );
 
       const newStreak = prev.profile.currentStreak + 1;
-      const maxShields = getMaxFatigueShields(prev.profile.stats.vitality);
+      const maxShields = getMaxFatigueShields(
+        effectiveStats.vitality,
+        gearBonuses.bonusFatigueShields
+      );
       const nextFatigue = { ...prev.profile.fatigueShields };
       nextFatigue.streakCycleDays += 1;
 
@@ -1697,14 +1962,26 @@ export function useSystemState() {
         if (habit === 'hydration' && current.hydrationMet) return prev;
         if (habit === 'sleep' && current.sleepMet) return prev;
 
+        const nowMs = Date.now();
         const xpBoostActive =
-          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
-        const intMult = 1 + getIntelligenceGlobalBonus(prev.profile.stats.intelligence);
-        const titleXpMult = 1 + (TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0);
-        const titleGoldMult = 1 + (TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0);
+          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs;
+        const xpPotionActive =
+          prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs;
+        const gearBonuses = computeGearBonuses(prev.equipment);
+        const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
+        const intMult = getIntelligenceGlobalBonus(effectiveStats.intelligence);
+        const titleXpBonus = TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0;
+        const titleGoldBonus = TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0;
 
-        const xpGain = Math.round(10 * intMult * titleXpMult * (xpBoostActive ? 2 : 1));
-        const goldGain = Math.round(5 * intMult * titleGoldMult);
+        const xpGain = Math.round(
+          10 *
+            (1 + intMult + titleXpBonus + gearBonuses.globalXpPct) *
+            (xpBoostActive ? 2 : 1) *
+            (xpPotionActive ? 1.25 : 1)
+        );
+        const goldGain = Math.round(
+          5 * (1 + intMult + titleGoldBonus + gearBonuses.globalGoldPct)
+        );
 
         let nextIntelProgress = prev.profile.intelProgress + 1;
         let nextIntelStat = prev.profile.stats.intelligence;
@@ -1801,10 +2078,18 @@ export function useSystemState() {
           return prev;
         }
 
+        const nowMs = Date.now();
         const xpBoostActive =
-          prev.activeEffects.xpBoostUntil !== null &&
-          prev.activeEffects.xpBoostUntil > Date.now();
-        const xpGain = 5 * (xpBoostActive ? 2 : 1);
+          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs;
+        const xpPotionActive =
+          prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs;
+        const gearBonuses = computeGearBonuses(prev.equipment);
+        const xpGain = Math.round(
+          5 *
+            (xpBoostActive ? 2 : 1) *
+            (xpPotionActive ? 1.25 : 1) *
+            (1 + gearBonuses.globalXpPct)
+        );
 
         let nextVitProgress = prev.profile.vitalityProgress + 2;
         const oldVitStat = prev.profile.stats.vitality;
@@ -1819,8 +2104,14 @@ export function useSystemState() {
 
         const nextFatigue = { ...prev.profile.fatigueShields };
         if (gainedVit) {
-          const oldMax = getMaxFatigueShields(oldVitStat);
-          const newMax = getMaxFatigueShields(nextVitStat);
+          const oldMax = getMaxFatigueShields(
+            oldVitStat + gearBonuses.stats.vitality,
+            gearBonuses.bonusFatigueShields
+          );
+          const newMax = getMaxFatigueShields(
+            nextVitStat + gearBonuses.stats.vitality,
+            gearBonuses.bonusFatigueShields
+          );
           if (newMax > oldMax) {
             nextFatigue.current = Math.min(newMax, nextFatigue.current + (newMax - oldMax));
           }
@@ -1972,16 +2263,27 @@ export function useSystemState() {
           };
         }
 
-        const intBonus = getIntelligenceGlobalBonus(prev.profile.stats.intelligence);
+        const nowMs = Date.now();
+        const gearBonuses = computeGearBonuses(prev.equipment);
+        const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
+        const intBonus = getIntelligenceGlobalBonus(effectiveStats.intelligence);
         const titleXpBonus = TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0;
         const titleGoldBonus = TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0;
         const xpBoost =
-          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now()
+          prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs
             ? 2
             : 1;
+        const xpPotion =
+          prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs
+            ? 1.25
+            : 1;
 
-        const xpReward = Math.round(hq.xpReward * (1 + intBonus + titleXpBonus) * xpBoost);
-        const goldReward = Math.round(hq.goldReward * (1 + intBonus + titleGoldBonus));
+        const xpReward = Math.round(
+          hq.xpReward * (1 + intBonus + titleXpBonus + gearBonuses.globalXpPct) * xpBoost * xpPotion
+        );
+        const goldReward = Math.round(
+          hq.goldReward * (1 + intBonus + titleGoldBonus + gearBonuses.globalGoldPct)
+        );
 
         const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpReward);
         let nextJobChange = prev.jobChangeState;
@@ -2147,6 +2449,7 @@ export function useSystemState() {
     setState((prev) => {
       if (prev.profile.statPointsAvailable <= 0) return prev;
       didAllocate = true;
+      const gearBonuses = computeGearBonuses(prev.equipment);
       const oldVit = prev.profile.stats.vitality;
       const newVal = prev.profile.stats[statKey] + 1;
       const nextStats = {
@@ -2156,8 +2459,14 @@ export function useSystemState() {
 
       const nextFatigue = { ...prev.profile.fatigueShields };
       if (statKey === 'vitality') {
-        const oldMax = getMaxFatigueShields(oldVit);
-        const newMax = getMaxFatigueShields(newVal);
+        const oldMax = getMaxFatigueShields(
+          oldVit + gearBonuses.stats.vitality,
+          gearBonuses.bonusFatigueShields
+        );
+        const newMax = getMaxFatigueShields(
+          newVal + gearBonuses.stats.vitality,
+          gearBonuses.bonusFatigueShields
+        );
         if (newMax > oldMax) {
           nextFatigue.current = Math.min(newMax, nextFatigue.current + (newMax - oldMax));
         }
@@ -2274,16 +2583,23 @@ export function useSystemState() {
         let nextJobChange = prev.jobChangeState;
 
         if (hitTargetNow) {
+          const nowMs = Date.now();
           const xpBoostActive =
-            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > Date.now();
+            prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs;
+          const xpPotionActive =
+            prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs;
+          const gearBonuses = computeGearBonuses(prev.equipment);
+          const effectiveStats = getEffectiveStats(nextProfile.stats, gearBonuses);
           const baseXp = getSlotBaseXp(
             slot,
             currentSlot.variantId,
-            nextProfile.stats,
+            effectiveStats,
             nextProfile.difficulty,
             prev.penaltyQuest,
             prev.titles.equipped,
-            xpBoostActive
+            xpBoostActive,
+            xpPotionActive,
+            gearBonuses
           );
           const leveled = applyXpAndLevelUp(nextProfile.level, nextProfile.currentXp, baseXp);
           nextProfile.level = leveled.newLevel;
@@ -2415,52 +2731,97 @@ export function useSystemState() {
     if (alertToShow) pushAlert(alertToShow);
   }, [pushAlert]);
 
-  const useDungeonKey = useCallback(() => {
+  const useXpPotion = useCallback(() => {
     let alertToShow: Omit<SystemAlert, 'id'> | null = null;
 
     setState((prev) => {
-      if ((prev.inventory.dungeon_key ?? 0) <= 0) return prev;
-      const isBs = prev.profile.language === 'bs';
-      if (prev.bossRaid.active) {
-        alertToShow = {
-          tone: 'info',
-          title: isBs ? 'Instant Tamnica Već Otvorena' : 'Instant Dungeon Already Open',
-          message: isBs
-            ? 'Završi trenutni Boss Raid prije otvaranja novog ulaza.'
-            : 'Finish or wait out your current Boss Raid before opening another gate.',
-        };
-        return prev;
-      }
-
+      if ((prev.inventory.xp_potion ?? 0) <= 0) return prev;
       const now = Date.now();
+      const baseUntil =
+        prev.activeEffects.xpPotionUntil && prev.activeEffects.xpPotionUntil > now
+          ? prev.activeEffects.xpPotionUntil
+          : now;
+      const nextUntil = baseUntil + 24 * 60 * 60 * 1000;
+      const isBs = prev.profile.language === 'bs';
+
       alertToShow = {
         tone: 'success',
-        title: isBs ? 'Vrata Instant Tamnice Otvorena' : 'Instant Dungeon Gate Opened',
+        title: isBs ? 'XP Napitak Aktiviran (24h)' : 'XP Potion Activated (24h)',
         message: isBs
-          ? '24-satni Boss Raid je aktivan na Quest ekranu. Dostigni 260 ponavljanja za 3x XP i 150 Golda.'
-          : '24-hour Boss Raid active on the Quest screen. Reach 260 combined reps for 3x XP & 150 Gold.',
+          ? 'Svi dobici XP-a od vježbi, dnevnih questova i Gate tamnica su uvećani za +25% naredna 24h.'
+          : 'All workout, Daily Quest, habit, and Gate XP gains boosted by +25% for 24 hours.',
       };
 
       return {
         ...prev,
         inventory: {
           ...prev.inventory,
-          dungeon_key: prev.inventory.dungeon_key - 1,
+          xp_potion: (prev.inventory.xp_potion ?? 0) - 1,
         },
-        bossRaid: {
-          active: true,
-          startedAt: now,
-          expiresAt: now + 24 * 60 * 60 * 1000,
-          pushupsDone: 0,
-          squatsDone: 0,
-          coreDone: 0,
-          targetTotal: 260,
-          claimed: false,
+        activeEffects: {
+          ...prev.activeEffects,
+          xpPotionUntil: nextUntil,
         },
       };
     });
 
     if (alertToShow) pushAlert(alertToShow);
+  }, [pushAlert]);
+
+  const useDungeonKey = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+    let spawnedGate = false;
+
+    setState((prev) => {
+      if ((prev.inventory.dungeon_key ?? 0) <= 0) return prev;
+      const isBs = prev.profile.language === 'bs';
+
+      if (prev.activeGate) {
+        alertToShow = {
+          tone: 'info',
+          title: isBs ? 'Dimenzionalna Kapija Već Aktivna' : 'Dimensional Gate Already Present',
+          message: isBs
+            ? 'Prvo uđi u postojeći Gate, završi ga ili ga napusti na Quest ekranu.'
+            : 'Enter, clear, or leave your active Gate on the Quest tab before opening another.',
+        };
+        return prev;
+      }
+
+      const now = Date.now();
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
+      const gate = createRandomDungeonGate(prev.profile.level, effectiveStats.sense, now);
+      spawnedGate = true;
+
+      const t = getTranslations(prev.profile.language);
+      const themeLabel = t.quest.gate.themes[gate.themeKey];
+      alertToShow = {
+        tone: gate.isRedGate ? 'warning' : 'success',
+        soundType: 'none',
+        title: isBs
+          ? `${gate.isRedGate ? 'Crveni Gate' : gate.rank + ' Gate'} Otvoren!`
+          : `${gate.isRedGate ? 'Red Gate' : gate.rank + ' Gate'} Opened!`,
+        message: isBs
+          ? `${themeLabel} te čeka na Quest ekranu.`
+          : `${themeLabel} has appeared on your Quest screen.`,
+      };
+
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          dungeon_key: (prev.inventory.dungeon_key ?? 0) - 1,
+        },
+        activeGate: gate,
+      };
+    });
+
+    if (spawnedGate) {
+      playSystemSound('sudden_quest');
+    }
+    if (alertToShow) {
+      pushAlert(alertToShow);
+    }
   }, [pushAlert]);
 
   const openBlessedBox = useCallback(() => {
@@ -2470,7 +2831,12 @@ export function useSystemState() {
       if ((prev.inventory.blessed_box ?? 0) <= 0) return prev;
 
       const roll = Math.random();
-      const nextProfile = { ...prev.profile };
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const nextProfile = {
+        ...prev.profile,
+        stats: { ...prev.profile.stats },
+        fatigueShields: { ...prev.profile.fatigueShields },
+      };
       const nextInventory = {
         ...prev.inventory,
         blessed_box: prev.inventory.blessed_box - 1,
@@ -2478,7 +2844,51 @@ export function useSystemState() {
       const nextEffects = { ...prev.activeEffects };
 
       const isBs = prev.profile.language === 'bs';
-      if (roll < 0.25) {
+      if (roll < 0.24) {
+        const goldAmount = 150 + Math.floor(Math.random() * 11) * 10; // 150–250 Gold
+        nextProfile.gold += goldAmount;
+        rewardOutcome = {
+          id: `box-${Date.now()}`,
+          label: isBs ? 'Sistem Riznica' : 'System Treasury Cache',
+          description: isBs
+            ? 'Dodato u tvoje stanje Golda.'
+            : 'Added directly to your Hunter Gold balance.',
+          rewardType: 'gold',
+          amountLabel: `+${goldAmount} Gold`,
+        };
+      } else if (roll < 0.44) {
+        const statKeys: StatKey[] = ['strength', 'agility', 'vitality', 'sense', 'intelligence'];
+        const chosen = statKeys[Math.floor(Math.random() * statKeys.length)];
+        const oldVit = nextProfile.stats.vitality;
+        nextProfile.stats[chosen] += 1;
+        if (chosen === 'vitality') {
+          const oldMax = getMaxFatigueShields(
+            oldVit + gearBonuses.stats.vitality,
+            gearBonuses.bonusFatigueShields
+          );
+          const newMax = getMaxFatigueShields(
+            nextProfile.stats.vitality + gearBonuses.stats.vitality,
+            gearBonuses.bonusFatigueShields
+          );
+          if (newMax > oldMax) {
+            nextProfile.fatigueShields.current = Math.min(
+              newMax,
+              nextProfile.fatigueShields.current + (newMax - oldMax)
+            );
+            nextProfile.systemStones = nextProfile.fatigueShields.current;
+          }
+        }
+        const statName = getTranslations(prev.profile.language).status.stats[chosen].name;
+        rewardOutcome = {
+          id: `box-${Date.now()}`,
+          label: isBs ? 'Eliksir Buđenja' : 'Permanent Stat Blessing',
+          description: isBs
+            ? 'Trajno povećanje osnovnog atributa na Status ekranu.'
+            : 'Permanent base stat increase applied to your Status profile.',
+          rewardType: 'permanent_stat',
+          amountLabel: `+1 ${statName}`,
+        };
+      } else if (roll < 0.64) {
         nextProfile.statPointsAvailable += 2;
         rewardOutcome = {
           id: `box-${Date.now()}`,
@@ -2489,28 +2899,42 @@ export function useSystemState() {
           rewardType: 'stat_points',
           amountLabel: isBs ? '+2 Stat Poena' : '+2 Stat Points',
         };
-      } else if (roll < 0.5) {
-        nextProfile.gold += 150;
-        rewardOutcome = {
-          id: `box-${Date.now()}`,
-          label: isBs ? 'Sistem Riznica' : 'System Treasury Cache',
-          description: isBs
-            ? 'Dodato u tvoje stanje Golda.'
-            : 'Added to your Hunter Gold balance.',
-          rewardType: 'gold',
-          amountLabel: '+150 Gold',
-        };
-      } else if (roll < 0.75) {
-        nextInventory.mana_potion += 1;
-        rewardOutcome = {
-          id: `box-${Date.now()}`,
-          label: isBs ? 'Rezerva Alhemičara' : 'Alchemist Reserve',
-          description: isBs
-            ? 'Dodat 1x Mana Napitak u Inventar.'
-            : 'Added 1x Mana Potion to Inventory.',
-          rewardType: 'mana_potion',
-          amountLabel: isBs ? '1x Mana Napitak' : '1x Mana Potion',
-        };
+      } else if (roll < 0.86) {
+        const subRoll = Math.random();
+        if (subRoll < 0.4) {
+          nextInventory.xp_potion = (nextInventory.xp_potion ?? 0) + 1;
+          rewardOutcome = {
+            id: `box-${Date.now()}`,
+            label: isBs ? 'Rezerva Alhemičara' : 'Alchemist Reserve',
+            description: isBs
+              ? 'Dodat 1x XP Napitak (24h) u Inventar.'
+              : 'Added 1x XP Potion (24h) to Inventory.',
+            rewardType: 'xp_potion',
+            amountLabel: isBs ? '1x XP Napitak' : '1x XP Potion',
+          };
+        } else if (subRoll < 0.75) {
+          nextInventory.mana_potion = (nextInventory.mana_potion ?? 0) + 1;
+          rewardOutcome = {
+            id: `box-${Date.now()}`,
+            label: isBs ? 'Rezerva Alhemičara' : 'Alchemist Reserve',
+            description: isBs
+              ? 'Dodat 1x Mana Napitak u Inventar.'
+              : 'Added 1x Mana Potion to Inventory.',
+            rewardType: 'mana_potion',
+            amountLabel: isBs ? '1x Mana Napitak' : '1x Mana Potion',
+          };
+        } else {
+          nextInventory.dungeon_key = (nextInventory.dungeon_key ?? 0) + 1;
+          rewardOutcome = {
+            id: `box-${Date.now()}`,
+            label: isBs ? 'Relikvija Kapije' : 'Gatekeeper Cache',
+            description: isBs
+              ? 'Dodat 1x Ključ Instant Tamnice u Inventar.'
+              : 'Added 1x Instance Dungeon Key to Inventory.',
+            rewardType: 'dungeon_key',
+            amountLabel: isBs ? '1x Ključ Tamnice' : '1x Dungeon Key',
+          };
+        }
       } else {
         const currentBoost =
           nextEffects.xpBoostUntil && nextEffects.xpBoostUntil > Date.now()
@@ -2542,6 +2966,663 @@ export function useSystemState() {
     }
   }, []);
 
+  // --- Equipment & Armory Actions ---
+
+  const buyEquipment = useCallback(
+    (equipId: EquipmentId) => {
+      let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+      let didAcquire = false;
+
+      setState((prev) => {
+        const def = EQUIPMENT_BY_ID[equipId];
+        if (!def) return prev;
+        const t = getTranslations(prev.profile.language);
+        const isBs = prev.profile.language === 'bs';
+        const equipName = t.equipmentItems[equipId]?.name ?? equipId;
+
+        if (prev.profile.level < def.minLevel) {
+          alertToShow = {
+            tone: 'warning',
+            title: isBs ? 'Nivo Nije Dovoljan' : 'Level Requirement Not Met',
+            message: isBs
+              ? `${equipName} (${def.rankLabel}) se otključava na Nivou ${def.minLevel}.`
+              : `${equipName} (${def.rankLabel}) unlocks at Level ${def.minLevel}.`,
+          };
+          return prev;
+        }
+        if (prev.profile.gold < def.cost) {
+          alertToShow = {
+            tone: 'warning',
+            title: isBs ? 'Nedovoljno Golda' : 'Insufficient Gold',
+            message: isBs
+              ? `Treba ti ${def.cost} Golda za ${equipName}.`
+              : `You need ${def.cost} Gold to purchase ${equipName}.`,
+          };
+          return prev;
+        }
+
+        didAcquire = true;
+        const prevGear = prev.equipment ?? EMPTY_EQUIPPED_GEAR;
+        const autoEquipped = prevGear[def.slot] === null;
+        const nextEquipment = autoEquipped
+          ? { ...prevGear, [def.slot]: equipId }
+          : prevGear;
+
+        const oldBonuses = computeGearBonuses(prevGear);
+        const newBonuses = computeGearBonuses(nextEquipment);
+        const nextFatigue = { ...prev.profile.fatigueShields };
+        if (newBonuses.bonusFatigueShields > oldBonuses.bonusFatigueShields) {
+          nextFatigue.current += newBonuses.bonusFatigueShields - oldBonuses.bonusFatigueShields;
+        }
+
+        alertToShow = {
+          tone: 'success',
+          soundType: 'none',
+          title: isBs
+            ? autoEquipped
+              ? `Kupljeno i Opremljeno: ${equipName}`
+              : `Kupljeno: ${equipName}`
+            : autoEquipped
+              ? `Purchased & Equipped: ${equipName}`
+              : `Purchased: ${equipName}`,
+          message: isBs
+            ? autoEquipped
+              ? 'Bonusi opreme su odmah aktivni na tvom Statusu.'
+              : 'Dodato u tvoj Arsenal. Opremi ga u Inventaru.'
+            : autoEquipped
+              ? 'Gear stat bonuses are now active on your Hunter profile.'
+              : 'Stored in your Armory. Equip it anytime from Inventory.',
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            gold: prev.profile.gold - def.cost,
+            fatigueShields: nextFatigue,
+            systemStones: nextFatigue.current,
+          },
+          equipment: nextEquipment,
+          ownedGear: {
+            ...(prev.ownedGear ?? {}),
+            [equipId]: (prev.ownedGear?.[equipId] ?? 0) + 1,
+          },
+        };
+      });
+
+      if (didAcquire) {
+        playSystemSound('equip_gear');
+      }
+      if (alertToShow) {
+        pushAlert(alertToShow);
+      }
+    },
+    [pushAlert]
+  );
+
+  const equipItem = useCallback(
+    (equipId: EquipmentId) => {
+      let didEquip = false;
+      let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+
+      setState((prev) => {
+        const def = EQUIPMENT_BY_ID[equipId];
+        if (!def) return prev;
+        const ownedCount = prev.ownedGear?.[equipId] ?? 0;
+        if (ownedCount <= 0) return prev;
+
+        const prevGear = prev.equipment ?? EMPTY_EQUIPPED_GEAR;
+        if (prevGear[def.slot] === equipId) return prev;
+
+        didEquip = true;
+        const nextEquipment = { ...prevGear, [def.slot]: equipId };
+        const oldBonuses = computeGearBonuses(prevGear);
+        const newBonuses = computeGearBonuses(nextEquipment);
+        const nextFatigue = { ...prev.profile.fatigueShields };
+        const oldMax = getMaxFatigueShields(
+          prev.profile.stats.vitality + oldBonuses.stats.vitality,
+          oldBonuses.bonusFatigueShields
+        );
+        const newMax = getMaxFatigueShields(
+          prev.profile.stats.vitality + newBonuses.stats.vitality,
+          newBonuses.bonusFatigueShields
+        );
+        if (newMax > oldMax) {
+          nextFatigue.current = Math.min(newMax, nextFatigue.current + (newMax - oldMax));
+        } else if (nextFatigue.current > newMax) {
+          nextFatigue.current = newMax;
+        }
+
+        const t = getTranslations(prev.profile.language);
+        const equipName = t.equipmentItems[equipId]?.name ?? equipId;
+        const isBs = prev.profile.language === 'bs';
+        alertToShow = {
+          tone: 'info',
+          soundType: 'none',
+          title: isBs ? `Opremljeno: ${equipName}` : `Equipped: ${equipName}`,
+          message: t.equipmentItems[equipId]?.bonusText ?? '',
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            fatigueShields: nextFatigue,
+            systemStones: nextFatigue.current,
+          },
+          equipment: nextEquipment,
+        };
+      });
+
+      if (didEquip) {
+        playSystemSound('equip_gear');
+      }
+      if (alertToShow) {
+        pushAlert(alertToShow);
+      }
+    },
+    [pushAlert]
+  );
+
+  const unequipSlot = useCallback((slot: EquipmentSlotId) => {
+    setState((prev) => {
+      const prevGear = prev.equipment ?? EMPTY_EQUIPPED_GEAR;
+      if (!prevGear[slot]) return prev;
+      const nextEquipment = { ...prevGear, [slot]: null };
+      const newBonuses = computeGearBonuses(nextEquipment);
+      const newMax = getMaxFatigueShields(
+        prev.profile.stats.vitality + newBonuses.stats.vitality,
+        newBonuses.bonusFatigueShields
+      );
+      const nextShieldCurrent = Math.min(prev.profile.fatigueShields.current, newMax);
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          fatigueShields: {
+            ...prev.profile.fatigueShields,
+            current: nextShieldCurrent,
+          },
+          systemStones: nextShieldCurrent,
+        },
+        equipment: nextEquipment,
+      };
+    });
+  }, []);
+
+  const sellEquipment = useCallback(
+    (equipId: EquipmentId) => {
+      let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+      let didSell = false;
+
+      setState((prev) => {
+        const def = EQUIPMENT_BY_ID[equipId];
+        if (!def) return prev;
+        const owned = prev.ownedGear?.[equipId] ?? 0;
+        if (owned <= 0) return prev;
+
+        const isEquipped = (prev.equipment ?? EMPTY_EQUIPPED_GEAR)[def.slot] === equipId;
+        const unequippedCount = owned - (isEquipped ? 1 : 0);
+        const isBs = prev.profile.language === 'bs';
+        const t = getTranslations(prev.profile.language);
+        const equipName = t.equipmentItems[equipId]?.name ?? equipId;
+
+        if (unequippedCount <= 0) {
+          alertToShow = {
+            tone: 'warning',
+            title: isBs ? 'Prvo Skini Opremu' : 'Unequip Item First',
+            message: isBs
+              ? `Skini ${equipName} sa svog profila prije prodaje za 50% Golda.`
+              : `Unequip ${equipName} before selling it back for 50% Gold.`,
+          };
+          return prev;
+        }
+
+        const refund = Math.floor(def.cost * 0.5);
+        didSell = true;
+        const nextCount = owned - 1;
+        const nextOwnedGear = { ...(prev.ownedGear ?? {}) };
+        if (nextCount > 0) {
+          nextOwnedGear[equipId] = nextCount;
+        } else {
+          delete nextOwnedGear[equipId];
+        }
+
+        alertToShow = {
+          tone: 'success',
+          soundType: 'none',
+          title: isBs ? `Prodato: ${equipName}` : `Sold: ${equipName}`,
+          message: isBs
+            ? `Vraćeno +${refund} Golda (50% vrijednosti).`
+            : `Refunded +${refund} Gold (50% value).`,
+        };
+
+        return {
+          ...prev,
+          profile: {
+            ...prev.profile,
+            gold: prev.profile.gold + refund,
+          },
+          ownedGear: nextOwnedGear,
+        };
+      });
+
+      if (didSell) {
+        playSystemSound('quest_complete');
+      }
+      if (alertToShow) {
+        pushAlert(alertToShow);
+      }
+    },
+    [pushAlert]
+  );
+
+  // --- Sense-Driven Dungeon Gate Actions ---
+
+  const testSpawnGate = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+    setState((prev) => {
+      const now = Date.now();
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
+      const gate = createRandomDungeonGate(prev.profile.level, effectiveStats.sense, now);
+      const isBs = prev.profile.language === 'bs';
+      const t = getTranslations(prev.profile.language);
+      alertToShow = {
+        tone: gate.isRedGate ? 'warning' : 'info',
+        soundType: 'none',
+        title: isBs
+          ? `Test Gate Otkriven (${gate.isRedGate ? 'Crveni Gate' : gate.rank})`
+          : `Test Gate Spawned (${gate.isRedGate ? 'Red Gate' : gate.rank})`,
+        message: t.quest.gate.themes[gate.themeKey],
+      };
+      return {
+        ...prev,
+        activeGate: gate,
+      };
+    });
+    playSystemSound('sudden_quest');
+    if (alertToShow) pushAlert(alertToShow);
+  }, [pushAlert]);
+
+  const enterDungeonGate = useCallback(() => {
+    let alertToShow: Omit<SystemAlert, 'id'> | null = null;
+    let didEnter = false;
+
+    setState((prev) => {
+      const gate = prev.activeGate;
+      if (!gate || gate.status !== 'discovered') return prev;
+      const userRank = getHunterRank(prev.profile.level);
+      const isBs = prev.profile.language === 'bs';
+
+      if (!meetsGateRankRequirement(userRank, gate.rank)) {
+        alertToShow = {
+          tone: 'warning',
+          title: isBs ? 'ULAZ ZABRANJEN' : 'ENTRY DENIED',
+          message: isBs
+            ? `Potreban je ${gate.rank} da bi ušao u ovaj Gate (Tvoj rank: ${userRank}).`
+            : `Requires ${gate.rank} Hunter License to enter (Current Rank: ${userRank}).`,
+        };
+        return prev;
+      }
+
+      didEnter = true;
+      const now = Date.now();
+      const t = getTranslations(prev.profile.language);
+      alertToShow = {
+        tone: gate.isRedGate ? 'warning' : 'success',
+        soundType: 'none',
+        title: isBs
+          ? `Ušao u ${gate.isRedGate ? 'Crveni Gate' : gate.rank + ' Gate'}`
+          : `Entered ${gate.isRedGate ? 'Red Gate' : gate.rank + ' Gate'}`,
+        message: t.quest.gate.themes[gate.themeKey],
+      };
+
+      return {
+        ...prev,
+        activeGate: {
+          ...gate,
+          status: 'active',
+          enteredAt: now,
+          expiresAt: now + 24 * 60 * 60 * 1000,
+        },
+      };
+    });
+
+    if (didEnter) {
+      playSystemSound('equip_gear');
+    }
+    if (alertToShow) {
+      pushAlert(alertToShow);
+    }
+  }, [pushAlert]);
+
+  const logGateTask = useCallback((task: 'push' | 'squat' | 'core', delta: number) => {
+    setState((prev) => {
+      const gate = prev.activeGate;
+      if (!gate || gate.status !== 'active') return prev;
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const scaledDelta = Math.max(
+        delta,
+        Math.round(delta * (1 + gearBonuses.bossRaidDamagePct))
+      );
+
+      if (task === 'push') {
+        return {
+          ...prev,
+          activeGate: {
+            ...gate,
+            pushDone: Math.min(gate.pushTarget, gate.pushDone + scaledDelta),
+          },
+        };
+      }
+      if (task === 'squat') {
+        return {
+          ...prev,
+          activeGate: {
+            ...gate,
+            squatDone: Math.min(gate.squatTarget, gate.squatDone + scaledDelta),
+          },
+        };
+      }
+      return {
+        ...prev,
+        activeGate: {
+          ...gate,
+          coreDone: Math.min(gate.coreTarget, gate.coreDone + scaledDelta),
+        },
+      };
+    });
+  }, []);
+
+  const claimDungeonGate = useCallback(() => {
+    let outcomeAlert: Omit<SystemAlert, 'id'> | null = null;
+
+    setState((prev) => {
+      const gate = prev.activeGate;
+      if (!gate || gate.status !== 'active') return prev;
+      if (
+        gate.pushDone < gate.pushTarget ||
+        gate.squatDone < gate.squatTarget ||
+        gate.coreDone < gate.coreTarget
+      ) {
+        return prev;
+      }
+
+      const nowMs = Date.now();
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
+      const intBonus = getIntelligenceGlobalBonus(effectiveStats.intelligence);
+      const titleXpBonus = TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0;
+      const titleGoldBonus = TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0;
+      const xpBoost =
+        prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs
+          ? 2
+          : 1;
+      const xpPotion =
+        prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs
+          ? 1.25
+          : 1;
+
+      const xpReward = Math.round(
+        gate.xpReward *
+          (1 + intBonus + titleXpBonus + gearBonuses.globalXpPct) *
+          xpBoost *
+          xpPotion
+      );
+      const goldReward = Math.round(
+        gate.goldReward *
+          (1 + intBonus + titleGoldBonus + gearBonuses.bossRaidGoldPct + gearBonuses.globalGoldPct)
+      );
+
+      const droppedBlessedBox = Math.random() * 100 <= gate.blessedBoxChancePct;
+      const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpReward);
+      const nextUnlocked = new Set<TitleId>(prev.titles.unlocked);
+      nextUnlocked.add('dungeon_conqueror');
+
+      let nextJobChange = prev.jobChangeState;
+      if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+        nextJobChange = { ...nextJobChange, status: 'available' };
+      }
+
+      const isBs = prev.profile.language === 'bs';
+      outcomeAlert = {
+        tone: 'success',
+        soundType: 'none',
+        title: isBs
+          ? `${gate.isRedGate ? 'Crveni Gate' : gate.rank + ' Gate'} Osvojen!`
+          : `${gate.isRedGate ? 'Red Gate' : gate.rank + ' Gate'} Cleared!`,
+        message: isBs
+          ? `+${xpReward} XP & +${goldReward} Gold.${
+              droppedBlessedBox ? ' Dobio si 1x Blagoslovljenu Kutiju u Inventar!' : ''
+            }`
+          : `+${xpReward} XP & +${goldReward} Gold awarded.${
+              droppedBlessedBox ? ' Bonus drop: 1x Blessed Loot Box in Inventory!' : ''
+            }`,
+      };
+
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          level: leveled.newLevel,
+          currentXp: leveled.newXp,
+          totalXpEarned: prev.profile.totalXpEarned + xpReward,
+          gold: prev.profile.gold + goldReward,
+          statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+          highscores: {
+            ...prev.profile.highscores,
+            dungeonsCleared: prev.profile.highscores.dungeonsCleared + 1,
+          },
+        },
+        inventory: droppedBlessedBox
+          ? {
+              ...prev.inventory,
+              blessed_box: (prev.inventory.blessed_box ?? 0) + 1,
+            }
+          : prev.inventory,
+        titles: {
+          ...prev.titles,
+          unlocked: Array.from(nextUnlocked),
+        },
+        activeGate: null,
+        jobChangeState: nextJobChange,
+      };
+    });
+
+    if (outcomeAlert) {
+      playSystemSound('level_up');
+      pushAlert(outcomeAlert);
+    }
+  }, [pushAlert]);
+
+  const dismissDungeonGate = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      activeGate: null,
+    }));
+  }, []);
+
+  // --- Repeatable Low-Tier Instant Dungeons (Zero Penalty + Fatigue Soft Cap) ---
+
+  const enterInstantDungeon = useCallback(
+    (id: InstantDungeonId, cardioMode: InstantDungeonCardioMode = 'steps') => {
+      const def = INSTANT_DUNGEON_BY_ID[id];
+      const cardioTarget =
+        cardioMode === 'jumps' ? def.cardioJumpsTarget : def.cardioStepsTarget;
+      setState((prev) => ({
+        ...prev,
+        activeInstantDungeon: {
+          id,
+          cardioMode,
+          squatsDone: 0,
+          squatsTarget: def.squatsTarget,
+          pushupsDone: 0,
+          pushupsTarget: def.pushupsTarget,
+          plankSecondsDone: 0,
+          plankTargetSeconds: def.plankTargetSeconds,
+          cardioDone: 0,
+          cardioTarget,
+          startedAt: Date.now(),
+        },
+      }));
+      playSystemSound('banner_ping');
+    },
+    []
+  );
+
+  const switchInstantDungeonCardioMode = useCallback(
+    (mode: InstantDungeonCardioMode) => {
+      setState((prev) => {
+        const active = prev.activeInstantDungeon;
+        if (!active || active.id !== 'abandoned_subway' || active.cardioDone > 0) return prev;
+        const def = INSTANT_DUNGEON_BY_ID.abandoned_subway;
+        return {
+          ...prev,
+          activeInstantDungeon: {
+            ...active,
+            cardioMode: mode,
+            cardioTarget: mode === 'jumps' ? def.cardioJumpsTarget : def.cardioStepsTarget,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const logInstantDungeonTask = useCallback(
+    (task: 'squats' | 'pushups' | 'plank' | 'cardio', delta: number) => {
+      if (!Number.isFinite(delta) || delta === 0) return;
+      setState((prev) => {
+        const active = prev.activeInstantDungeon;
+        if (!active) return prev;
+
+        const fieldMap = {
+          squats: ['squatsDone', 'squatsTarget'] as const,
+          pushups: ['pushupsDone', 'pushupsTarget'] as const,
+          plank: ['plankSecondsDone', 'plankTargetSeconds'] as const,
+          cardio: ['cardioDone', 'cardioTarget'] as const,
+        };
+        const [doneKey, targetKey] = fieldMap[task];
+        const target = active[targetKey];
+        if (target <= 0) return prev;
+
+        const nextVal = Math.max(0, Math.min(target, Math.round(active[doneKey] + delta)));
+        if (nextVal === active[doneKey]) return prev;
+
+        return {
+          ...prev,
+          activeInstantDungeon: {
+            ...active,
+            [doneKey]: nextVal,
+          },
+        };
+      });
+    },
+    []
+  );
+
+  const retreatInstantDungeon = useCallback(() => {
+    void stopNativePedometerConsumer('instant_dungeon_cardio');
+    const lang = stateRef.current.profile.language;
+    const d = getTranslations(lang).quest.instantDungeons;
+    setState((prev) => {
+      if (!prev.activeInstantDungeon) return prev;
+      return {
+        ...prev,
+        activeInstantDungeon: null,
+      };
+    });
+    pushAlert({
+      tone: 'info',
+      title: d.retreatedTitle,
+      message: d.retreatedMsg,
+    });
+  }, [pushAlert]);
+
+  const claimInstantDungeon = useCallback(() => {
+    void stopNativePedometerConsumer('instant_dungeon_cardio');
+    let outcomeAlert: Omit<SystemAlert, 'id'> | null = null;
+    let leveledUp = false;
+
+    setState((prev) => {
+      const active = prev.activeInstantDungeon;
+      if (!active) return prev;
+
+      const allComplete =
+        active.squatsDone >= active.squatsTarget &&
+        active.pushupsDone >= active.pushupsTarget &&
+        active.plankSecondsDone >= active.plankTargetSeconds &&
+        active.cardioDone >= active.cardioTarget;
+      if (!allComplete) return prev;
+
+      const def = INSTANT_DUNGEON_BY_ID[active.id];
+      const isFatigued =
+        (prev.instantDungeonsClearedToday ?? 0) >= INSTANT_DUNGEON_FULL_REWARD_CAP;
+      const xpReward = isFatigued ? def.cappedXp : def.fullXp;
+      const goldReward = isFatigued ? def.cappedGold : def.fullGold;
+
+      const leveled = applyXpAndLevelUp(
+        prev.profile.level,
+        prev.profile.currentXp,
+        xpReward
+      );
+      leveledUp = leveled.levelsGained > 0;
+
+      let nextJobChange = prev.jobChangeState;
+      if (leveled.newLevel >= 20 && nextJobChange.status === 'locked') {
+        nextJobChange = { ...nextJobChange, status: 'available' };
+      }
+
+      const d = getTranslations(prev.profile.language).quest.instantDungeons;
+      const dungeonName = d.tiers[active.id].name;
+
+      outcomeAlert = {
+        tone: 'success',
+        soundType: 'none',
+        title: d.clearedTitle(dungeonName),
+        message: d.clearedMsg(xpReward, goldReward, isFatigued),
+      };
+
+      const nextClearedToday = (prev.instantDungeonsClearedToday ?? 0) + 1;
+      const nextHighscores = {
+        ...prev.profile.highscores,
+        dungeonsCleared: (prev.profile.highscores.dungeonsCleared ?? 0) + 1,
+        totalLifetimeReps:
+          prev.profile.highscores.totalLifetimeReps +
+          active.squatsDone +
+          active.pushupsDone +
+          (active.cardioMode === 'jumps' ? active.cardioDone : 0),
+        totalLifetimeSteps:
+          prev.profile.highscores.totalLifetimeSteps +
+          (active.cardioMode === 'steps' ? active.cardioDone : 0),
+        totalLifetimeCardioSeconds:
+          prev.profile.highscores.totalLifetimeCardioSeconds + active.plankSecondsDone,
+      };
+
+      return {
+        ...prev,
+        profile: {
+          ...prev.profile,
+          level: leveled.newLevel,
+          currentXp: leveled.newXp,
+          totalXpEarned: prev.profile.totalXpEarned + xpReward,
+          gold: prev.profile.gold + goldReward,
+          statPointsAvailable: prev.profile.statPointsAvailable + leveled.statPointsGained,
+          highscores: nextHighscores,
+        },
+        instantDungeonsClearedToday: nextClearedToday,
+        activeInstantDungeon: null,
+        jobChangeState: nextJobChange,
+      };
+    });
+
+    if (outcomeAlert) {
+      playSystemSound(leveledUp ? 'level_up' : 'quest_complete');
+      pushAlert(outcomeAlert);
+    }
+  }, [pushAlert]);
+
   // --- Instant Dungeon Boss Raid Actions ---
 
   const logBossRaidTask = useCallback(
@@ -2554,7 +3635,12 @@ export function useSystemState() {
             : exercise === 'squats'
               ? 'squatsDone'
               : 'coreDone';
-        const nextVal = Math.max(0, prev.bossRaid[field] + delta);
+        const gearBonuses = computeGearBonuses(prev.equipment);
+        const scaledDelta = Math.max(
+          delta,
+          Math.round(delta * (1 + gearBonuses.bossRaidDamagePct))
+        );
+        const nextVal = Math.max(0, prev.bossRaid[field] + scaledDelta);
         return {
           ...prev,
           bossRaid: {
@@ -2576,13 +3662,34 @@ export function useSystemState() {
         prev.bossRaid.pushupsDone + prev.bossRaid.squatsDone + prev.bossRaid.coreDone;
       if (totalDone < prev.bossRaid.targetTotal) return prev;
 
-      const agiMult = 1 + getAgilityEfficiencyBonus(prev.profile.stats.agility);
-      const intMult = 1 + getIntelligenceGlobalBonus(prev.profile.stats.intelligence);
+      const nowMs = Date.now();
+      const gearBonuses = computeGearBonuses(prev.equipment);
+      const effectiveStats = getEffectiveStats(prev.profile.stats, gearBonuses);
+      const agiBonus = getAgilityEfficiencyBonus(effectiveStats.agility);
+      const intBonus = getIntelligenceGlobalBonus(effectiveStats.intelligence);
       const titleXpBonus = TITLES_BY_ID[prev.titles.equipped]?.xpBonusPct ?? 0;
       const titleGoldBonus = TITLES_BY_ID[prev.titles.equipped]?.goldBonusPct ?? 0;
+      const xpBoost =
+        prev.activeEffects.xpBoostUntil !== null && prev.activeEffects.xpBoostUntil > nowMs
+          ? 2
+          : 1;
+      const xpPotion =
+        prev.activeEffects.xpPotionUntil !== null && prev.activeEffects.xpPotionUntil > nowMs
+          ? 1.25
+          : 1;
 
-      const xpReward = Math.round(300 * (1 + titleXpBonus) * intMult); // 3x base daily XP
-      const goldReward = Math.round(150 * agiMult * (1 + titleGoldBonus) * intMult);
+      const xpReward = Math.round(
+        300 * (1 + intBonus + titleXpBonus + gearBonuses.globalXpPct) * xpBoost * xpPotion
+      );
+      const goldReward = Math.round(
+        150 *
+          (1 +
+            agiBonus +
+            intBonus +
+            titleGoldBonus +
+            gearBonuses.bossRaidGoldPct +
+            gearBonuses.globalGoldPct)
+      );
 
       const leveled = applyXpAndLevelUp(prev.profile.level, prev.profile.currentXp, xpReward);
       const nextUnlocked = new Set<TitleId>(prev.titles.unlocked);
@@ -3263,6 +4370,8 @@ export function useSystemState() {
     pushPermission,
     lastBlessedReward,
     clearBlessedReward,
+    lastSecretQuestReveal,
+    clearSecretQuestReveal,
     enablePushNotifications,
     dismissAlert,
     pushAlert,
@@ -3280,11 +4389,26 @@ export function useSystemState() {
     logPenaltyTask,
     allocateStat,
     buyShopItem,
+    buyEquipment,
+    sellEquipment,
+    equipItem,
+    unequipSlot,
     useManaPotion,
+    useXpPotion,
     useElixirOfLife,
     useStealthStone,
     useDungeonKey,
     openBlessedBox,
+    testSpawnGate,
+    enterDungeonGate,
+    logGateTask,
+    claimDungeonGate,
+    dismissDungeonGate,
+    enterInstantDungeon,
+    switchInstantDungeonCardioMode,
+    logInstantDungeonTask,
+    retreatInstantDungeon,
+    claimInstantDungeon,
     logBossRaidTask,
     claimBossRaid,
     equipTitle,

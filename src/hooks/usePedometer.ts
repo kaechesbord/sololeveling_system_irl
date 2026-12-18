@@ -34,14 +34,21 @@ interface NativePedometerPlugin {
 
 export const NativePedometer = registerPlugin<NativePedometerPlugin>('NativePedometer');
 
-export type PedometerConsumerId = 'daily_running' | 'penalty_walk';
+export type PedometerConsumerId =
+  | 'daily_running'
+  | 'penalty_walk'
+  | 'instant_dungeon_cardio';
 
 const ACTIVE_CONSUMER_STORAGE_KEY = 'solo_active_pedometer_consumer_v1';
 
 function readActiveConsumer(): PedometerConsumerId | null {
   try {
     const val = localStorage.getItem(ACTIVE_CONSUMER_STORAGE_KEY);
-    return val === 'penalty_walk' || val === 'daily_running' ? val : null;
+    return val === 'penalty_walk' ||
+      val === 'daily_running' ||
+      val === 'instant_dungeon_cardio'
+      ? val
+      : null;
   } catch {
     return null;
   }

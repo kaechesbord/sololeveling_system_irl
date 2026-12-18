@@ -1,10 +1,14 @@
 import {
   DifficultyMode,
+  DungeonGateState,
+  EquipmentId,
+  EquipmentSlotId,
   ExerciseSlot,
   ExerciseUnit,
   ExerciseVariantId,
   Language,
   ReminderSchedule,
+  ShopCategoryId,
   ShopItemId,
   StatKey,
   SystemSoundType,
@@ -29,6 +33,12 @@ export interface TitleTextEntry {
   name: string;
   requirement: string;
   passiveLabel: string;
+}
+
+export interface EquipmentTextEntry {
+  name: string;
+  bonusText: string;
+  lore: string;
 }
 
 export interface SystemTranslations {
@@ -84,6 +94,7 @@ export interface SystemTranslations {
     clearRewardLabel: string;
     activeBuffsLabel: string;
     xpBoost2x: string;
+    xpPotionBuff: string;
     stealthMode24h: string;
     elixirRestPass: string;
     failureWarningPrefix: string;
@@ -108,6 +119,29 @@ export interface SystemTranslations {
     bossPushBtn: string;
     bossSquatBtn: string;
     bossSitupBtn: string;
+    gate: {
+      blueGateTag: string;
+      redGateTag: string;
+      redGateWarn: string;
+      themes: Record<DungeonGateState['themeKey'], string>;
+      energyUnknown: string;
+      unknownHint: (reqSense: number, yourSense: number) => string;
+      appraisedBadge: string;
+      challengesLabel: string;
+      rewardsLabel: string;
+      boxChanceLabel: (pct: number) => string;
+      entryDeniedTitle: string;
+      entryDeniedDesc: (gateRank: string, yourRank: string) => string;
+      enterGateBtn: string;
+      dismissGateBtn: string;
+      raidActiveTag: string;
+      weaponDmgBuff: (pct: number) => string;
+      goldBuffBadge: (pct: number) => string;
+      pushLabel: (done: number, target: number) => string;
+      squatLabel: (done: number, target: number) => string;
+      coreLabel: (done: number, target: number) => string;
+      claimBtn: (xp: number, gold: number) => string;
+    };
     penaltyTitle: string;
     penaltyDesc: string;
     penaltySameDayBanner: (restoreDays: number) => string;
@@ -147,6 +181,57 @@ export interface SystemTranslations {
     claimDailyClear: string;
     dailyClearedTitle: string;
     dailyClearedDesc: (xp: number, gold: number) => string;
+    secretQuest: {
+      headerLabel: string;
+      title: string;
+      message: string;
+      rewardsLabel: string;
+      xpLabel: (amount: number) => string;
+      goldLabel: (amount: number) => string;
+      boxLabel: (count: number) => string;
+      titleUnlockedLabel: string;
+      titleUnlockedName: string;
+      titlePassive: string;
+      collectBtn: string;
+    };
+    instantDungeons: {
+      title: string;
+      subtitle: string;
+      noPenaltyBadge: string;
+      fullRewardsRemaining: (remaining: number, cap: number) => string;
+      fatigueActiveLabel: string;
+      fatigueActiveDesc: string;
+      fatigueBadgeShort: string;
+      enterBtn: string;
+      retreatBtn: string;
+      claimBtn: (xp: number, gold: number) => string;
+      rewardPreview: (xp: number, gold: number) => string;
+      cappedRewardPreview: (xp: number, gold: number) => string;
+      chooseCardioLabel: string;
+      stepsModeBtn: string;
+      jumpsModeBtn: string;
+      startSensorBtn: string;
+      stopSensorBtn: string;
+      pocketActiveHint: string;
+      sensorReady: string;
+      sensorActive: string;
+      sensorDenied: string;
+      sensorUnsupported: string;
+      squatsLabel: (done: number, target: number) => string;
+      pushupsLabel: (done: number, target: number) => string;
+      plankLabel: (done: number, target: number) => string;
+      stepsLabel: (done: number, target: number) => string;
+      jumpsLabel: (done: number, target: number) => string;
+      retreatedTitle: string;
+      retreatedMsg: string;
+      clearedTitle: (name: string) => string;
+      clearedMsg: (xp: number, gold: number, fatigue: boolean) => string;
+      tiers: {
+        goblin_hideout: { name: string; tag: string; summary: string };
+        abandoned_subway: { name: string; tag: string; summary: string };
+        wolf_den: { name: string; tag: string; summary: string };
+      };
+    };
     habitsTitle: string;
     habitsMeta: (progress: number, max: number) => string;
     waterBtn: string;
@@ -263,6 +348,14 @@ export interface SystemTranslations {
     coreAttributesTitle: string;
     statPointsPerLevelNote: (pts: number) => string;
     availablePoints: (pts: number) => string;
+    gearBonusTag: (bonus: number) => string;
+    loadoutTitle: string;
+    loadoutSubtitle: string;
+    emptySlotLabel: string;
+    unequipBtn: string;
+    demonSetActive: (count: number) => string;
+    demonSetPartial: (count: number) => string;
+    slotLabels: Record<EquipmentSlotId, string>;
     stats: Record<
       StatKey,
       {
@@ -297,8 +390,7 @@ export interface SystemTranslations {
     runningDistance: string;
     bossRaidsCleared: string;
     earlyClearsShort: string;
-    associationTier: string;
-    topPct: (pct: number) => string;
+    hunterRankTile: string;
   };
   shop: {
     headerTitle: string;
@@ -306,17 +398,30 @@ export interface SystemTranslations {
     earnRatesLine1: string;
     earnRatesLine2: string;
     xpBoostActive: (rem: string) => string;
+    xpPotionActive: (rem: string) => string;
     stealthActive: (rem: string) => string;
     restPassActiveToday: string;
     tabStore: string;
     tabInventory: (count: number) => string;
+    categories: Record<ShopCategoryId, string>;
     storeTitle: string;
     storeHint: string;
     levelAccess: (lvl: number) => string;
     requiresLevel: (lvl: number) => string;
     buyBtn: (cost: number) => string;
+    sellBtn: (refund: number) => string;
+    equipBtn: string;
+    unequipBtn: string;
+    equippedBadge: string;
+    ownedCountLabel: (count: number) => string;
+    unequipToSellHint: string;
+    setBonusTitle: string;
+    setBonusDesc: (count: number, active: boolean) => string;
+    slotLabels: Record<EquipmentSlotId, string>;
     inventoryTitle: string;
     inventoryHint: string;
+    gearInventoryHeader: string;
+    consumablesInventoryHeader: string;
     itemsHeld: (count: number) => string;
     emptyTitle: string;
     emptyDesc: string;
@@ -325,23 +430,6 @@ export interface SystemTranslations {
     manaCurrentTarget: (target: string, unit: string) => string;
     blessedModalTitle: string;
     blessedAcceptBtn: string;
-  };
-  rankings: {
-    headerTitle: string;
-    standingLabel: string;
-    rankOf: (pos: number, total: number) => string;
-    topPct: (pct: number) => string;
-    globalTab: string;
-    friendsTab: string;
-    searchPlaceholder: string;
-    allFilter: string;
-    colRank: string;
-    colHunter: string;
-    colTier: string;
-    colStreak: string;
-    emptyTitle: string;
-    emptyDesc: string;
-    youBadge: string;
   };
   system: {
     headerTitle: string;
@@ -396,6 +484,7 @@ export interface SystemTranslations {
     enableEveningPreview: string;
     nextDayCleared: string;
     nextDayMissed: string;
+    testSpawnGateBtn: string;
     confirmResetBtn: string;
     resetProfileBtn: string;
     reminderLabels: Record<ReminderSchedule['id'], string>;
@@ -470,6 +559,7 @@ export interface SystemTranslations {
   slots: Record<ExerciseSlot, { label: string; focus: string }>;
   exercises: Record<ExerciseVariantId, ExerciseTextEntry>;
   shopItems: Record<ShopItemId, ShopItemTextEntry>;
+  equipmentItems: Record<EquipmentId, EquipmentTextEntry>;
   titles: Record<TitleId, TitleTextEntry>;
   nativeNotifications: Record<ReminderSchedule['id'], { title: string; body: string }> & {
     restDone: { title: string; body: string };
@@ -518,14 +608,12 @@ const EN_TRANSLATIONS: SystemTranslations = {
       quest: 'Quest',
       status: 'Status',
       shop: 'Shop',
-      rankings: 'Ranks',
       system: 'System',
     },
     titles: {
       quest: 'Daily Quest',
       status: 'Hunter Status',
       shop: 'System Shop',
-      rankings: 'Rankings',
       system: 'System Settings',
     },
     dayStreak: 'Day Streak',
@@ -552,6 +640,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
     clearRewardLabel: 'Clear Reward',
     activeBuffsLabel: 'Active Buffs:',
     xpBoost2x: '2x XP Boost',
+    xpPotionBuff: '+25% XP Potion',
     stealthMode24h: 'Stealth Mode (24h Pause)',
     elixirRestPass: 'Elixir Rest Pass',
     failureWarningPrefix: 'WARNING: Failure to complete may consume a Fatigue Shield or trigger ',
@@ -578,6 +667,38 @@ const EN_TRANSLATIONS: SystemTranslations = {
     bossPushBtn: '+10 Push',
     bossSquatBtn: '+15 Squat',
     bossSitupBtn: '+10 Sit-up',
+    gate: {
+      blueGateTag: 'DIMENSIONAL GATE DETECTED',
+      redGateTag: 'RED GATE ANOMALY · 2X REWARDS',
+      redGateWarn: 'Extreme cold distortion — double rewards upon clearing.',
+      themes: {
+        subway: 'Hapjeong Subway Cavern',
+        frost: 'Ice Cavern',
+        demon_castle: 'Demon Castle Approach',
+        jeju: 'Jeju Ant Nest Sector',
+        double_dungeon: 'Hidden Temple Threshold',
+        red_ice: 'Crimson Ice Forest (Red Gate)',
+      },
+      energyUnknown: 'Energy Reading: Unknown',
+      unknownHint: (reqSense, yourSense) =>
+        `Requires ${reqSense} Total Sense (PER) to appraise difficulty & rewards (You: ${yourSense}).`,
+      appraisedBadge: 'Sense Appraisal Complete',
+      challengesLabel: 'Trial Requirements',
+      rewardsLabel: 'Estimated Payout',
+      boxChanceLabel: (pct) => `${pct}% Blessed Box Drop`,
+      entryDeniedTitle: 'ENTRY DENIED — Insufficient Rank',
+      entryDeniedDesc: (gateRank, yourRank) =>
+        `Requires ${gateRank} Hunter License to enter safely (Current Rank: ${yourRank}).`,
+      enterGateBtn: 'ENTER GATE',
+      dismissGateBtn: 'Leave Gate',
+      raidActiveTag: 'INSIDE DUNGEON GATE',
+      weaponDmgBuff: (pct) => `+${pct}% Weapon Raid DMG`,
+      goldBuffBadge: (pct) => `+${pct}% Gold Bonus`,
+      pushLabel: (done, target) => `Push-ups: ${done} / ${target}`,
+      squatLabel: (done, target) => `Squats: ${done} / ${target}`,
+      coreLabel: (done, target) => `Core: ${done} / ${target}`,
+      claimBtn: (xp, gold) => `Clear Gate (+${xp} XP · +${gold} Gold)`,
+    },
     penaltyTitle: 'Penalty Recovery Quest',
     penaltyDesc:
       'You missed the previous day without a Fatigue Shield. Finish these recovery tasks to restore full XP & Gold.',
@@ -624,6 +745,74 @@ const EN_TRANSLATIONS: SystemTranslations = {
     dailyClearedTitle: 'Daily Quest Cleared',
     dailyClearedDesc: (xp, gold) =>
       `+${xp} XP & +${gold} Gold awarded. Next Daily Quest arrives at 00:00.`,
+    secretQuest: {
+      headerLabel: 'Hidden System Alert',
+      title: 'SECRET QUEST CLEARED: Courage of the Weak',
+      message:
+        'You voluntarily exceeded the System’s required training by 200%. Hidden Reward issued.',
+      rewardsLabel: 'Hidden Rewards Issued',
+      xpLabel: (amount) => `+${amount.toLocaleString()} Bonus XP`,
+      goldLabel: (amount) => `+${amount.toLocaleString()} Bonus Gold`,
+      boxLabel: (count) => `${count}x Random Loot Box (Blessed)`,
+      titleUnlockedLabel: 'Secret Title Unlocked',
+      titleUnlockedName: 'One Who Breaks Their Limits',
+      titlePassive: '+5% XP from all workouts',
+      collectBtn: 'Claim Hidden Reward',
+    },
+    instantDungeons: {
+      title: 'Instant Dungeons',
+      subtitle: 'Optional low-tier grind gates — zero penalty, anytime access.',
+      noPenaltyBadge: 'No Penalty',
+      fullRewardsRemaining: (remaining, cap) => `Full rewards: ${remaining}/${cap} left today`,
+      fatigueActiveLabel: 'Fatigue Active (Soft Cap)',
+      fatigueActiveDesc:
+        'You cleared 2 Instant Dungeons today. Extra runs still track normally with reduced XP & Gold.',
+      fatigueBadgeShort: 'Fatigue · Reduced XP',
+      enterBtn: 'Enter Gate',
+      retreatBtn: 'Retreat from Dungeon',
+      claimBtn: (xp, gold) => `Clear Dungeon (+${xp} XP · +${gold} Gold)`,
+      rewardPreview: (xp, gold) => `+${xp} XP · +${gold} Gold`,
+      cappedRewardPreview: (xp, gold) => `+${xp} XP · +${gold} Gold (Fatigue)`,
+      chooseCardioLabel: 'Cardio Mode',
+      stepsModeBtn: '1,000 Steps',
+      jumpsModeBtn: '500 Jumps',
+      startSensorBtn: 'Start Pocket Sensor',
+      stopSensorBtn: 'Finish Sensor',
+      pocketActiveHint: 'Pocket sensor engaged — lock screen or walk/jump freely.',
+      sensorReady: 'Sensor ready',
+      sensorActive: 'Tracking motion…',
+      sensorDenied: 'Motion permission denied (use quick buttons)',
+      sensorUnsupported: 'Sensor unavailable (use quick buttons)',
+      squatsLabel: (done, target) => `Squats (${done}/${target})`,
+      pushupsLabel: (done, target) => `Push-ups (${done}/${target})`,
+      plankLabel: (done, target) => `Plank Hold (${done}/${target}s)`,
+      stepsLabel: (done, target) => `Steps (${done.toLocaleString()}/${target.toLocaleString()})`,
+      jumpsLabel: (done, target) => `Jump Rope (${done}/${target})`,
+      retreatedTitle: 'Retreated from Dungeon',
+      retreatedMsg: 'Exited safely with zero penalty. Your streak and Daily Quest are untouched.',
+      clearedTitle: (name) => `Instant Dungeon Cleared: ${name}`,
+      clearedMsg: (xp, gold, fatigue) =>
+        fatigue
+          ? `+${xp} XP (Fatigue soft cap) & +${gold} Gold awarded.`
+          : `+${xp} XP & +${gold} Gold awarded.`,
+      tiers: {
+        goblin_hideout: {
+          name: 'Goblin Hideout',
+          tag: 'Quick Warmup',
+          summary: '20 squats · 15 push-ups · 30s plank',
+        },
+        abandoned_subway: {
+          name: 'Abandoned Subway',
+          tag: 'Cardio Focus',
+          summary: '1,000 steps or 500 jump rope skips (pocket sensor)',
+        },
+        wolf_den: {
+          name: 'Wolf Den',
+          tag: 'Endurance',
+          summary: '2 rounds: 40 squats · 30 push-ups · 60s plank',
+        },
+      },
+    },
     habitsTitle: 'Daily Hydration & Sleep Check-in',
     habitsMeta: (progress, max) => `+10 XP · +5 Gold each · INT Progress (${progress}/${max})`,
     waterBtn: '2L+ Water',
@@ -755,6 +944,21 @@ const EN_TRANSLATIONS: SystemTranslations = {
     coreAttributesTitle: 'Core Stats',
     statPointsPerLevelNote: (pts) => `+${pts} Stat Points earned on every level-up`,
     availablePoints: (pts) => `${pts} Available`,
+    gearBonusTag: (bonus) => `(+${bonus})`,
+    loadoutTitle: 'Equipped Gear Loadout',
+    loadoutSubtitle: 'Active weapon, armor, and Demon King relics contributing to your total stats.',
+    emptySlotLabel: 'Empty Slot',
+    unequipBtn: 'Unequip',
+    demonSetActive: (count) => `Demon King Set Bonus Active (${count}/3) · +10% Gold & +10% XP`,
+    demonSetPartial: (count) => `Demon King Set (${count}/3) · Equip 2+ pieces for +10% Gold & XP`,
+    slotLabels: {
+      weapon: 'Weapon',
+      armor: 'Chestplate',
+      helmet: 'Helmet',
+      necklace: 'Necklace',
+      earrings: 'Earrings',
+      ring: 'Ring',
+    },
     stats: {
       strength: {
         code: 'STR',
@@ -782,7 +986,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
         code: 'SEN',
         name: 'Sense',
         plainEffect: (ctx) =>
-          `Raises Sudden Quest chance (now ${ctx.hiddenPct}%). Clear Daily Quest before 10:00 AM to level up (${ctx.senseProg}/${ctx.senseMax}).`,
+          `Raises Sudden Quest chance (now ${ctx.hiddenPct}%) & reveals higher-tier Gates. Clear before 10:00 AM (${ctx.senseProg}/${ctx.senseMax}).`,
       },
       intelligence: {
         code: 'INT',
@@ -801,54 +1005,64 @@ const EN_TRANSLATIONS: SystemTranslations = {
     peakSingleDay: 'Best Single Day',
     lifetimeVolume: 'Lifetime Reps & Jumps',
     runningDistance: 'Total Distance',
-    bossRaidsCleared: 'Boss Raids Cleared',
+    bossRaidsCleared: 'Gates & Raids Cleared',
     earlyClearsShort: 'Before 10 AM',
-    associationTier: 'Hunter Standing',
-    topPct: (pct) => `Top ${pct}%`,
+    hunterRankTile: 'Hunter Rank',
   },
   shop: {
     headerTitle: 'SYSTEM SHOP',
     availableCurrency: 'Your Gold Balance',
-    earnRatesLine1: 'Daily Quest Clear: +35 Gold',
-    earnRatesLine2: 'Water/Sleep Check-in: +10 Gold · Sudden Quests: +20 Gold',
+    earnRatesLine1: 'Daily Quest Clear: +35 Gold · Dungeon Gates: +95 to +1,300 Gold',
+    earnRatesLine2: 'Water/Sleep: +10 Gold · Sudden Quests: +20 Gold',
     xpBoostActive: (rem) => `2x XP Boost (${rem} left)`,
+    xpPotionActive: (rem) => `+25% XP Potion (${rem} left)`,
     stealthActive: (rem) => `Stealth Mode (${rem} left)`,
     restPassActiveToday: 'Rest Pass Active Today',
-    tabStore: 'Buy (Shop)',
-    tabInventory: (count) => `Use (Inventory: ${count})`,
-    storeTitle: 'System Store · Buy with Gold',
-    storeHint: 'Purchased items go to your Inventory until you activate them.',
+    tabStore: 'Store',
+    tabInventory: (count) => `Inventory (${count})`,
+    categories: {
+      weapons: 'Weapons',
+      armor_accessories: 'Armor / Relics',
+      keys_dungeons: 'Keys & Dungeons',
+      consumables: 'Consumables',
+    },
+    storeTitle: 'System Store · Gear & Supplies',
+    storeHint: 'Weapons & armor add passive stats when equipped. Unequipped gear sells back for 50% Gold.',
     levelAccess: (lvl) => `Lv. ${lvl} Access`,
     requiresLevel: (lvl) => `Needs Lv. ${lvl}`,
-    buyBtn: (cost) => `Buy (${cost} Gold)`,
-    inventoryTitle: 'Your Inventory · Use / Activate',
-    inventoryHint: 'Tap an item button below to activate its effect.',
-    itemsHeld: (count) => `${count} Owned`,
+    buyBtn: (cost) => `Buy (${cost} G)`,
+    sellBtn: (refund) => `Sell (+${refund} G)`,
+    equipBtn: 'Equip',
+    unequipBtn: 'Unequip',
+    equippedBadge: 'Equipped',
+    ownedCountLabel: (count) => `Owned ×${count}`,
+    unequipToSellHint: 'Unequip to sell',
+    setBonusTitle: 'Demon King Accessory Set Bonus',
+    setBonusDesc: (count, active) =>
+      active
+        ? `Active (${count}/3 pieces equipped): +10% Global Gold & +10% Global XP.`
+        : `${count}/3 equipped — equip any 2 Demon King accessories for +10% Gold & +10% XP.`,
+    slotLabels: {
+      weapon: 'Weapon Slot',
+      armor: 'Armor Slot',
+      helmet: 'Helmet Slot',
+      necklace: 'Necklace Slot',
+      earrings: 'Earrings Slot',
+      ring: 'Ring Slot',
+    },
+    inventoryTitle: 'Armory & Bag · Equip, Sell or Use',
+    inventoryHint: 'Equip Weapons & Armor to raise stats, sell spare gear for 50% Gold, or activate consumables.',
+    gearInventoryHeader: 'Owned Weapons & Armor',
+    consumablesInventoryHeader: 'Keys & Consumables',
+    itemsHeld: (count) => `${count} Items`,
     emptyTitle: 'Inventory is empty',
     emptyDesc:
-      'Buy items using Gold in the Shop, or reach a 7-day streak for a free Random Blessed Box.',
+      'Buy weapons, armor, keys, or potions using Gold, or reach a 7-day streak for a Random Loot Box.',
     manaPickerPrompt: 'Tap 1 exercise below to reduce its target by 25% for today:',
     manaAlreadyReduced: 'Already reduced today',
     manaCurrentTarget: (target, unit) => `Current goal: ${target} ${unit}`,
-    blessedModalTitle: 'BLESSED BOX',
+    blessedModalTitle: 'BLESSED LOOT BOX',
     blessedAcceptBtn: 'Collect Reward',
-  },
-  rankings: {
-    headerTitle: 'ASSOCIATION RANKINGS',
-    standingLabel: 'Your Hunter Ranking',
-    rankOf: (pos, total) => `Rank #${pos} of ${total}`,
-    topPct: (pct) => `Top ${pct}%`,
-    globalTab: 'All Hunters',
-    friendsTab: 'Friends',
-    searchPlaceholder: 'Search hunter or guild...',
-    allFilter: 'All',
-    colRank: '#',
-    colHunter: 'Hunter',
-    colTier: 'Rank',
-    colStreak: 'Streak',
-    emptyTitle: 'No matching hunters found',
-    emptyDesc: 'Clear your search filter or add friends from the All Hunters tab.',
-    youBadge: '(You)',
   },
   system: {
     headerTitle: 'SYSTEM SETTINGS',
@@ -903,11 +1117,12 @@ const EN_TRANSLATIONS: SystemTranslations = {
     saveCurrentBtn: 'Save Current',
     presetsEmpty: 'Choose exercises on the Quest tab, then save your custom split here.',
     verificationTitle: 'Test Tools & Reset',
-    verificationDesc: 'Preview evening warning, test midnight rollover, or reset progress.',
+    verificationDesc: 'Preview evening warning, test midnight rollover, spawn a Gate, or reset progress.',
     disableEveningPreview: 'Hide Evening Warning Preview',
     enableEveningPreview: 'Preview Evening Warning',
     nextDayCleared: 'Test Next Day (Done)',
     nextDayMissed: 'Test Next Day (Missed)',
+    testSpawnGateBtn: 'Test Spawn Gate',
     confirmResetBtn: 'Yes, Reset to Lv. 1',
     resetProfileBtn: 'Reset All Progress',
     reminderLabels: {
@@ -928,7 +1143,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
     mutedLabel: 'Muted',
     soundProfilesTitle: 'Notification Sound Profiles',
     soundProfilesDesc:
-      'Distinct System sounds play for banners, completions, warnings, timers, and pocket milestones.',
+      'Distinct System sounds play for banners, completions, warnings, timers, gear, and pocket milestones.',
     soundTestSuddenBtn: 'Test Sudden Quest Push (3s)',
     soundFormatHint:
       'Custom audio files work best as .mp3, .wav, or .ogg (1–4s clips).',
@@ -937,6 +1152,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
       quest_reminder: 'Daily Reminder',
       quest_complete: 'Quest Complete',
       stat_levelup: 'Stat / Attribute Up',
+      equip_gear: 'Equip / Buy Gear',
       rest_done: 'Rest 00:00',
       sudden_quest: 'Sudden Quest',
       level_up: 'Level Up / Clear',
@@ -946,6 +1162,7 @@ const EN_TRANSLATIONS: SystemTranslations = {
       pocket_milestone: '25/50/75% Chime',
       pocket_goal: '100% Goal Chime',
       timer_tick: '5..1 Timer Tick',
+      secret_quest: 'Secret Quest',
     },
   },
   backup: {
@@ -1175,6 +1392,12 @@ const EN_TRANSLATIONS: SystemTranslations = {
       effectDetail: 'After buying, open Inventory and pick which of today’s 4 exercises you want to lower by 25%.',
       useLabel: 'Use on Slot',
     },
+    xp_potion: {
+      name: 'XP Potion (24h)',
+      summary: 'Grants +25% bonus XP on all logged exercises & quests for 24h.',
+      effectDetail: 'Activate in Inventory to boost all workout, daily clear, habit, and Gate XP by +25% for 24 hours.',
+      useLabel: 'Drink (24h)',
+    },
     stealth_stone: {
       name: 'Stealth Stone',
       summary: 'Pauses reminders & blocks midnight penalty for 24 hours.',
@@ -1182,22 +1405,74 @@ const EN_TRANSLATIONS: SystemTranslations = {
       useLabel: 'Activate (24h)',
     },
     blessed_box: {
-      name: 'Random Blessed Box',
-      summary: 'Opens for 1 random reward (+2 Stats, +150 Gold, Mana Potion, or 24h 2x XP).',
-      effectDetail: 'Open from Inventory anytime. You also earn a free box every 7 consecutive completed days.',
+      name: 'Random Loot Box (Blessed)',
+      summary: 'Grants random Gold, +1 permanent stat boost, Stat Points, or a free consumable.',
+      effectDetail: 'Open anytime for +150–250 Gold, +1 permanent Stat, +2 Stat Points, or a free XP/Mana Potion or Dungeon Key.',
       useLabel: 'Open Box',
     },
     dungeon_key: {
-      name: 'Key to the Instant Dungeon',
-      summary: 'Starts an optional 24h Boss Raid (260 reps) for +300 XP & +150 Gold.',
-      effectDetail: 'Requires Level 10+. Activating in Inventory opens a 24-hour Boss Raid card on your Quest tab.',
-      useLabel: 'Open Dungeon',
+      name: 'Instance Dungeon Key',
+      summary: 'Immediately spawns a random Dungeon Gate encounter.',
+      effectDetail: 'Force-opens a random Gate (E to S-Rank / Red Gate) on your Quest tab for extra XP, Gold & Blessed Box drops.',
+      useLabel: 'Open Gate',
     },
     elixir_of_life: {
       name: 'Elixir of Life (Fragment)',
       summary: 'Marks today as an excused rest day — keeps streak safe with zero reps.',
       effectDetail: 'Best for sick or rest days. Preserves your streak cleanly at midnight without needing any reps.',
       useLabel: 'Use Rest Pass',
+    },
+  },
+  equipmentItems: {
+    kasakas_venom_fang: {
+      name: "Kasaka's Venom Fang",
+      bonusText: '+5 STR · +5 AGI · +5% Boss/Gate Damage',
+      lore: 'A venomous dagger carved from the Blue Venom-Fanged Kasaka.',
+    },
+    knight_killer: {
+      name: 'Knight Killer',
+      bonusText: '+10 STR · +8 AGI · +10% Gold from Gates/Raids',
+      lore: 'Armor-piercing blade tempered to shatter heavy dungeon knights.',
+    },
+    barukas_dagger: {
+      name: "Baruka's Dagger",
+      bonusText: '+15 STR · +15 AGI · +10% Cardio XP',
+      lore: 'Swift Ice Elf blade that rewards speed and endurance training.',
+    },
+    demon_kings_daggers: {
+      name: "Demon King's Daggers",
+      bonusText: '+25 STR · +20 AGI · +15% Daily Quest XP',
+      lore: 'Twin lightning blades claimed from Baran, Sovereign of White Flames.',
+    },
+    kamishs_wrath: {
+      name: "Kamish's Wrath",
+      bonusText: '+40 STR · +35 AGI · +25% Raid DMG · +15% XP',
+      lore: 'Runic daggers forged from humanity’s greatest calamity dragon.',
+    },
+    high_knights_chestplate: {
+      name: "High Knight's Chestplate",
+      bonusText: '+10 VIT · +1 Max Fatigue Shield',
+      lore: 'Reinforced plate armor that guards your streak against missed days.',
+    },
+    red_knights_helmet: {
+      name: "Red Knight's Helmet",
+      bonusText: '+12 VIT · +8 PER · +5% Global XP',
+      lore: 'Igris-inspired visor sharpening Gate appraisal and combat endurance.',
+    },
+    demon_kings_necklace: {
+      name: "Demon King's Necklace",
+      bonusText: '+10 All 5 Stats · Demon King Set (1/3)',
+      lore: 'Obsidian pendant radiating Monarch authority (+10% Gold & XP at 2+ pieces).',
+    },
+    demon_kings_earrings: {
+      name: "Demon King's Earrings",
+      bonusText: '+10 All 5 Stats · Demon King Set (1/3)',
+      lore: 'Crystalline earpieces that resonate with high-tier Gates.',
+    },
+    demon_kings_ring: {
+      name: "Demon King's Ring",
+      bonusText: '+10 All 5 Stats · Demon King Set (1/3)',
+      lore: 'Monarch signet completing the Demon King accessory synergy.',
     },
   },
   titles: {
@@ -1230,6 +1505,11 @@ const EN_TRANSLATIONS: SystemTranslations = {
       name: 'Shadow Monarch',
       requirement: 'Reach Lv. 20 & complete the 4-Day Job Change Quest',
       passiveLabel: '+15% All XP & Gold · Unlocks Violet Theme',
+    },
+    limit_breaker: {
+      name: 'One Who Breaks Their Limits',
+      requirement: 'Complete a hidden Secret Quest',
+      passiveLabel: '+5% XP from all workouts',
     },
   },
   nativeNotifications: {
@@ -1297,14 +1577,12 @@ const BS_TRANSLATIONS: SystemTranslations = {
       quest: 'Quest',
       status: 'Status',
       shop: 'Prodavnica',
-      rankings: 'Rangovi',
       system: 'Sistem',
     },
     titles: {
       quest: 'Dnevni Quest',
       status: 'Status Lovca',
       shop: 'Sistem Prodavnica',
-      rankings: 'Rang Lista',
       system: 'Sistem Postavke',
     },
     dayStreak: 'Dana Streak',
@@ -1331,6 +1609,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
     clearRewardLabel: 'Nagrada',
     activeBuffsLabel: 'Aktivni Efekti:',
     xpBoost2x: '2x XP Bonus',
+    xpPotionBuff: '+25% XP Napitak',
     stealthMode24h: 'Skriveni Mod (24h Pauza)',
     elixirRestPass: 'Eliksir Dan Odmora',
     failureWarningPrefix: 'UPOZORENJE: Ako ne završiš, troši se Štit od Umora ili ulaziš u ',
@@ -1357,6 +1636,38 @@ const BS_TRANSLATIONS: SystemTranslations = {
     bossPushBtn: '+10 Sklek.',
     bossSquatBtn: '+15 Čuč.',
     bossSitupBtn: '+10 Trbuš.',
+    gate: {
+      blueGateTag: 'OTKRIVEN DIMENZIONALNI GATE',
+      redGateTag: 'CRVENI GATE ANOMALIJA · 2X NAGRADE',
+      redGateWarn: 'Ekstremno ledena distorzija — dvostruke nagrade nakon čišćenja.',
+      themes: {
+        subway: 'Podzemna Pećina Hapjeong',
+        frost: 'Ledena Pećina',
+        demon_castle: 'Prilaz Dvorcu Demona',
+        jeju: 'Sektor Mravinjaka Jeju',
+        double_dungeon: 'Prag Skrivenog Hrama',
+        red_ice: 'Grimizna Ledena Šuma (Crveni Gate)',
+      },
+      energyUnknown: 'Očitavanje Energije: Nepoznato',
+      unknownHint: (reqSense, yourSense) =>
+        `Zahtijeva ${reqSense} ukupne Percepcije (PER) za procjenu težine i nagrada (Imaš: ${yourSense}).`,
+      appraisedBadge: 'Procjena Percepcijom Uspješna',
+      challengesLabel: 'Uslovi Izazova',
+      rewardsLabel: 'Procijenjena Nagrada',
+      boxChanceLabel: (pct) => `${pct}% Šansa za Blagoslovljenu Kutiju`,
+      entryDeniedTitle: 'ULAZ ZABRANJEN — Nedovoljan Rang',
+      entryDeniedDesc: (gateRank, yourRank) =>
+        `Potreban je ${gateRank} Rang Lovca za siguran ulazak (Tvoj Rang: ${yourRank}).`,
+      enterGateBtn: 'UĐI U GATE',
+      dismissGateBtn: 'Napusti Gate',
+      raidActiveTag: 'UNUTAR TAMNICE (GATE)',
+      weaponDmgBuff: (pct) => `+${pct}% Raid Šteta Oružja`,
+      goldBuffBadge: (pct) => `+${pct}% Gold Bonus`,
+      pushLabel: (done, target) => `Sklekovi: ${done} / ${target}`,
+      squatLabel: (done, target) => `Čučnjevi: ${done} / ${target}`,
+      coreLabel: (done, target) => `Trup: ${done} / ${target}`,
+      claimBtn: (xp, gold) => `Očisti Gate (+${xp} XP · +${gold} Gold)`,
+    },
     penaltyTitle: 'Kaznena Zona — Oporavak',
     penaltyDesc:
       'Prethodni dan je propušten bez Štita od Umora. Završi ovaj oporavak da vratiš puni XP i Gold.',
@@ -1403,6 +1714,74 @@ const BS_TRANSLATIONS: SystemTranslations = {
     dailyClearedTitle: 'Dnevni Quest Završen',
     dailyClearedDesc: (xp, gold) =>
       `Dodijeljeno +${xp} XP & +${gold} Gold. Sljedeći Dnevni Quest stiže u 00:00.`,
+    secretQuest: {
+      headerLabel: 'Skrivena Sistem Obavijest',
+      title: 'TAJNI QUEST ZAVRŠEN: Hrabrost Slabih',
+      message:
+        'Dobrovoljno si nadmašio Sistemom propisani trening za 200%. Tajna nagrada je dodijeljena.',
+      rewardsLabel: 'Dodijeljene Tajne Nagrade',
+      xpLabel: (amount) => `+${amount.toLocaleString()} Bonus XP`,
+      goldLabel: (amount) => `+${amount.toLocaleString()} Bonus Gold`,
+      boxLabel: (count) => `${count}x Blagoslovljena Kutija (Blessed)`,
+      titleUnlockedLabel: 'Otključana Tajna Titula',
+      titleUnlockedName: 'Onaj Koji Ruši Svoje Granice',
+      titlePassive: '+5% XP na sve treninge',
+      collectBtn: 'Preuzmi Tajnu Nagradu',
+    },
+    instantDungeons: {
+      title: 'Instant Tamnice',
+      subtitle: 'Opcionalni niži portali za dodatni trening — bez kazne, bilo kada.',
+      noPenaltyBadge: 'Bez Kazne',
+      fullRewardsRemaining: (remaining, cap) => `Pune nagrade: još ${remaining}/${cap} danas`,
+      fatigueActiveLabel: 'Umor Aktivan (Limit)',
+      fatigueActiveDesc:
+        'Očistio si 2 Instant Tamnice danas. Dodatni ulasci rade normalno uz smanjen XP i Gold.',
+      fatigueBadgeShort: 'Umor · Smanjen XP',
+      enterBtn: 'Uđi u Portal',
+      retreatBtn: 'Povlačenje iz Tamnice',
+      claimBtn: (xp, gold) => `Očisti Tamnicu (+${xp} XP · +${gold} Gold)`,
+      rewardPreview: (xp, gold) => `+${xp} XP · +${gold} Gold`,
+      cappedRewardPreview: (xp, gold) => `+${xp} XP · +${gold} Gold (Umor)`,
+      chooseCardioLabel: 'Kardio Mod',
+      stepsModeBtn: '1.000 Koraka',
+      jumpsModeBtn: '500 Skokova',
+      startSensorBtn: 'Pokreni Džepni Senzor',
+      stopSensorBtn: 'Završi Senzor',
+      pocketActiveHint: 'Džepni senzor je aktivan — zaključaj ekran ili treniraj slobodno.',
+      sensorReady: 'Senzor spreman',
+      sensorActive: 'Praćenje pokreta…',
+      sensorDenied: 'Dozvola odbijena (koristi brza dugmad)',
+      sensorUnsupported: 'Senzor nedostupan (koristi brza dugmad)',
+      squatsLabel: (done, target) => `Čučnjevi (${done}/${target})`,
+      pushupsLabel: (done, target) => `Sklekovi (${done}/${target})`,
+      plankLabel: (done, target) => `Plank (${done}/${target}s)`,
+      stepsLabel: (done, target) => `Koraci (${done.toLocaleString()}/${target.toLocaleString()})`,
+      jumpsLabel: (done, target) => `Vijača (${done}/${target})`,
+      retreatedTitle: 'Povlačenje iz Tamnice',
+      retreatedMsg: 'Sigurno si izašao bez ikakve kazne. Streak i Dnevni Quest nisu pogođeni.',
+      clearedTitle: (name) => `Instant Tamnica Očišćena: ${name}`,
+      clearedMsg: (xp, gold, fatigue) =>
+        fatigue
+          ? `Dodijeljeno +${xp} XP (Umor limit) & +${gold} Gold.`
+          : `Dodijeljeno +${xp} XP & +${gold} Gold.`,
+      tiers: {
+        goblin_hideout: {
+          name: 'Goblinsko Sklonište',
+          tag: 'Brzo Zagrijavanje',
+          summary: '20 čučnjeva · 15 sklekova · 30s plank',
+        },
+        abandoned_subway: {
+          name: 'Napušteni Metro',
+          tag: 'Kardio Fokus',
+          summary: '1.000 koraka ili 500 skokova vijače (džepni senzor)',
+        },
+        wolf_den: {
+          name: 'Vučja Jazbina',
+          tag: 'Izdržljivost',
+          summary: '2 runde: 40 čučnjeva · 30 sklekova · 60s plank',
+        },
+      },
+    },
     habitsTitle: 'Dnevna Voda & San (Inteligencija)',
     habitsMeta: (progress, max) => `+10 XP · +5 Gold svako · INT Napredak (${progress}/${max})`,
     waterBtn: '2L+ Vode',
@@ -1534,6 +1913,21 @@ const BS_TRANSLATIONS: SystemTranslations = {
     coreAttributesTitle: 'Glavni Atributi',
     statPointsPerLevelNote: (pts) => `+${pts} Stat Poena dobijaš na svakom novom nivou`,
     availablePoints: (pts) => `${pts} Dostupno`,
+    gearBonusTag: (bonus) => `(+${bonus})`,
+    loadoutTitle: 'Aktivna Oprema Lovca',
+    loadoutSubtitle: 'Oružje, oklop i relikvije Vladara Demona koji pojačavaju tvoje statistike.',
+    emptySlotLabel: 'Prazan Slot',
+    unequipBtn: 'Skini',
+    demonSetActive: (count) => `Demon King Set Aktivan (${count}/3) · +10% Gold & +10% XP`,
+    demonSetPartial: (count) => `Demon King Set (${count}/3) · Opremi 2+ komada za +10% Gold & XP`,
+    slotLabels: {
+      weapon: 'Oružje',
+      armor: 'Oklop',
+      helmet: 'Kaciga',
+      necklace: 'Ogrlica',
+      earrings: 'Naušnice',
+      ring: 'Prsten',
+    },
     stats: {
       strength: {
         code: 'STR',
@@ -1561,7 +1955,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
         code: 'SEN',
         name: 'Percepcija',
         plainEffect: (ctx) =>
-          `Povećava šansu za Iznenadni Quest (sad ${ctx.hiddenPct}%). Završi Dnevni Quest prije 10:00 (${ctx.senseProg}/${ctx.senseMax}).`,
+          `Povećava šansu za Iznenadni Quest (sad ${ctx.hiddenPct}%) i čita jače Gateove. Prije 10:00 (${ctx.senseProg}/${ctx.senseMax}).`,
       },
       intelligence: {
         code: 'INT',
@@ -1580,54 +1974,64 @@ const BS_TRANSLATIONS: SystemTranslations = {
     peakSingleDay: 'Najbolji Dan',
     lifetimeVolume: 'Ukupno Ponavljanja',
     runningDistance: 'Pretrčana Distanca',
-    bossRaidsCleared: 'Završeni Boss Raidovi',
+    bossRaidsCleared: 'Očišćeni Gate & Raidovi',
     earlyClearsShort: 'Prije 10:00',
-    associationTier: 'Pozicija u Asocijaciji',
-    topPct: (pct) => `Top ${pct}%`,
+    hunterRankTile: 'Rang Lovca',
   },
   shop: {
     headerTitle: 'SISTEM PRODAVNICA',
     availableCurrency: 'Tvoje Stanje Golda',
-    earnRatesLine1: 'Završen Dnevni Quest: +35 Golda',
+    earnRatesLine1: 'Dnevni Quest: +35 Golda · Tamnice (Gates): +95 do +1.300 Golda',
     earnRatesLine2: 'Voda/San Dnevno: +10 Golda · Iznenadni Quest: +20 Golda',
     xpBoostActive: (rem) => `2x XP Bonus (${rem} preostalo)`,
+    xpPotionActive: (rem) => `+25% XP Napitak (${rem} preostalo)`,
     stealthActive: (rem) => `Skriveni Mod (${rem} preostalo)`,
     restPassActiveToday: 'Dan Odmora Aktivan Danas',
-    tabStore: 'Kupi (Prodavnica)',
-    tabInventory: (count) => `Koristi (Inventar: ${count})`,
-    storeTitle: 'Sistem Prodavnica · Kupi za Gold',
-    storeHint: 'Kupljeni predmeti idu u tvoj Inventar dok ih ne aktiviraš.',
+    tabStore: 'Prodavnica',
+    tabInventory: (count) => `Inventar (${count})`,
+    categories: {
+      weapons: 'Oružje',
+      armor_accessories: 'Oklop / Relikvije',
+      keys_dungeons: 'Ključevi & Tamnice',
+      consumables: 'Potrošni',
+    },
+    storeTitle: 'Sistem Prodavnica · Oprema & Zalihe',
+    storeHint: 'Oružje i oklop daju stalne stat bonuse dok su opremljeni. Višak opreme možeš prodati za 50% Golda.',
     levelAccess: (lvl) => `Pristup Nv. ${lvl}`,
     requiresLevel: (lvl) => `Treba Nv. ${lvl}`,
     buyBtn: (cost) => `Kupi (${cost} G)`,
-    inventoryTitle: 'Tvoj Inventar · Koristi / Aktiviraj',
-    inventoryHint: 'Pritisni dugme pored predmeta da aktiviraš njegov efekat.',
+    sellBtn: (refund) => `Prodaj (+${refund} G)`,
+    equipBtn: 'Opremi',
+    unequipBtn: 'Skini',
+    equippedBadge: 'Opremljeno',
+    ownedCountLabel: (count) => `Posjeduješ ×${count}`,
+    unequipToSellHint: 'Skini prije prodaje',
+    setBonusTitle: 'Demon King Set Bonus',
+    setBonusDesc: (count, active) =>
+      active
+        ? `Aktivan (${count}/3 komada): +10% Golda i +10% XP na sve.`
+        : `${count}/3 opremljeno — opremi bar 2 Demon King relikvije za +10% Gold i +10% XP.`,
+    slotLabels: {
+      weapon: 'Slot Oružja',
+      armor: 'Slot Oklopa',
+      helmet: 'Slot Kacige',
+      necklace: 'Slot Ogrlice',
+      earrings: 'Slot Naušnica',
+      ring: 'Slot Prstena',
+    },
+    inventoryTitle: 'Oružarnica & Torba · Opremi, Prodaj ili Koristi',
+    inventoryHint: 'Opremi Oružje i Oklop za jače statistike, prodaj višak za 50% Golda ili aktiviraj napitke.',
+    gearInventoryHeader: 'Tvoje Oružje & Oklop',
+    consumablesInventoryHeader: 'Ključevi & Napitci',
     itemsHeld: (count) => `${count} Komada`,
     emptyTitle: 'Inventar je prazan',
     emptyDesc:
-      'Kupi predmete Goldom u Prodavnici ili dostigni 7 dana streaka za besplatnu Blagoslovljenu Kutiju.',
+      'Kupi oružje, oklop, ključeve ili napitke Goldom u Prodavnici ili dostigni 7 dana streaka za Kutiju.',
     manaPickerPrompt: 'Odaberi 1 vježbu da smanjiš njen cilj za 25% samo za danas:',
     manaAlreadyReduced: 'Već smanjeno danas',
     manaCurrentTarget: (target, unit) => `Trenutni cilj: ${target} ${unit}`,
     blessedModalTitle: 'BLAGOSLOVLJENA KUTIJA',
     blessedAcceptBtn: 'Preuzmi Nagradu',
-  },
-  rankings: {
-    headerTitle: 'RANG LISTA ASOCIJACIJE',
-    standingLabel: 'Tvoja Pozicija u Asocijaciji',
-    rankOf: (pos, total) => `Rang #${pos} od ${total}`,
-    topPct: (pct) => `Top ${pct}%`,
-    globalTab: 'Svi Lovci',
-    friendsTab: 'Prijatelji',
-    searchPlaceholder: 'Pretraži lovca ili ceh...',
-    allFilter: 'Svi',
-    colRank: '#',
-    colHunter: 'Lovac',
-    colTier: 'Rang',
-    colStreak: 'Streak',
-    emptyTitle: 'Nema pronađenih lovaca',
-    emptyDesc: 'Očisti pretragu ili dodaj prijatelje iz liste Svih Lovaca.',
-    youBadge: '(Ti)',
   },
   system: {
     headerTitle: 'SISTEM POSTAVKE',
@@ -1682,11 +2086,12 @@ const BS_TRANSLATIONS: SystemTranslations = {
     saveCurrentBtn: 'Sačuvaj Trenutni',
     presetsEmpty: 'Odaberi željene vježbe na Quest kartici, pa ih sačuvaj ovdje.',
     verificationTitle: 'Test Alati & Reset',
-    verificationDesc: 'Testiraj večernje upozorenje, ponoćni prelaz ili resetuj profil.',
+    verificationDesc: 'Testiraj večernje upozorenje, ponoćni prelaz, otvori Gate ili resetuj profil.',
     disableEveningPreview: 'Sakrij Večernje Upozorenje',
     enableEveningPreview: 'Prikaži Večernje Upozorenje',
     nextDayCleared: 'Test Sljedeći Dan (Završen)',
     nextDayMissed: 'Test Sljedeći Dan (Propušten)',
+    testSpawnGateBtn: 'Test Otvori Gate',
     confirmResetBtn: 'Da, Resetuj na Nv. 1',
     resetProfileBtn: 'Resetuj Sav Napredak',
     reminderLabels: {
@@ -1707,7 +2112,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
     mutedLabel: 'Utišano',
     soundProfilesTitle: 'Zvukovi Sistem Obavijesti',
     soundProfilesDesc:
-      'Posebni Sistem zvukovi za banere, završetke, upozorenja, tajmer i džepni kardio.',
+      'Posebni Sistem zvukovi za banere, završetke, upozorenja, opremu i džepni kardio.',
     soundTestSuddenBtn: 'Testiraj Iznenadni Quest (3s)',
     soundFormatHint:
       'Za vlastite zvukove najbolji format je .mp3, .wav ili .ogg (kratki klipovi 1–4s).',
@@ -1716,6 +2121,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
       quest_reminder: 'Dnevni Podsjetnik',
       quest_complete: 'Završena Vježba',
       stat_levelup: 'Povećanje Stata',
+      equip_gear: 'Opremi / Kupi Opremu',
       rest_done: 'Odmor 00:00',
       sudden_quest: 'Iznenadni Quest',
       level_up: 'Novi Nivo / Kraj',
@@ -1725,6 +2131,7 @@ const BS_TRANSLATIONS: SystemTranslations = {
       pocket_milestone: '25/50/75% Signal',
       pocket_goal: '100% Cilj Signal',
       timer_tick: '5..1 Odbrojavanje',
+      secret_quest: 'Tajni Quest',
     },
   },
   backup: {
@@ -1954,6 +2361,12 @@ const BS_TRANSLATIONS: SystemTranslations = {
       effectDetail: 'Nakon kupovine otvori Inventar i odaberi kojoj od 4 današnje vježbe želiš smanjiti cilj za 25%.',
       useLabel: 'Primijeni na Vježbu',
     },
+    xp_potion: {
+      name: 'XP Napitak (24h)',
+      summary: 'Daje +25% bonus XP na sve vježbe i questove naredna 24 sata.',
+      effectDetail: 'Aktiviraj u Inventaru za +25% XP na treninge, dnevne nagrade, navike i Tamnice tokom 24h.',
+      useLabel: 'Popij (24h)',
+    },
     stealth_stone: {
       name: 'Kamen Skrivanja',
       summary: 'Pauzira podsjetnike i blokira kaznu u ponoć na 24 sata.',
@@ -1962,21 +2375,73 @@ const BS_TRANSLATIONS: SystemTranslations = {
     },
     blessed_box: {
       name: 'Nasumična Blagoslovljena Kutija',
-      summary: 'Otvara 1 nagradu (+2 Stat Poena, +150 Golda, Mana Napitak ili 24h 2x XP).',
-      effectDetail: 'Otvori iz Inventara bilo kada. Dobijaš jednu besplatno svakih 7 dana streaka.',
+      summary: 'Daje nasumičan Gold, +1 trajni stat, Stat Poene ili besplatan napitak/ključ.',
+      effectDetail: 'Otvori bilo kada za +150–250 Golda, +1 trajni Stat, +2 Stat Poena, XP/Mana Napitak ili Ključ Tamnice.',
       useLabel: 'Otvori Kutiju',
     },
     dungeon_key: {
       name: 'Ključ za Instant Tamnicu',
-      summary: 'Otvara opcioni 24h Boss Raid (260 pon.) za +300 XP i +150 Golda.',
-      effectDetail: 'Zahtijeva Nivo 10+. Aktivacijom u Inventaru dobijaš 24-satnu Boss Raid karticu na Quest ekranu.',
-      useLabel: 'Otvori Tamnicu',
+      summary: 'Odmah otvara nasumičan Gate (Tamnicu) za bonus XP i Gold.',
+      effectDetail: 'Aktivacijom u Inventaru odmah stvara Gate (E do S-Rang / Crveni Gate) na Quest kartici.',
+      useLabel: 'Otvori Gate',
     },
     elixir_of_life: {
       name: 'Eliksir Života (Fragment)',
       summary: 'Označava danas kao slobodan dan za oporavak — čuva streak bez vježbi.',
       effectDetail: 'Najbolje za dan odmora ili prehlade. Čuva tvoj streak u ponoć bez ikakvog treninga.',
       useLabel: 'Iskoristi Dan Odmora',
+    },
+  },
+  equipmentItems: {
+    kasakas_venom_fang: {
+      name: 'Kljova Otrovnog Kasake',
+      bonusText: '+5 STR · +5 AGI · +5% Štete u Gate/Raidu',
+      lore: 'Otrovni bodež izrađen od zuba Plavog Kasake iz podzemne tamnice.',
+    },
+    knight_killer: {
+      name: 'Ubica Vitezova (Knight Killer)',
+      bonusText: '+10 STR · +8 AGI · +10% Golda iz Gate/Raida',
+      lore: 'Oštrica napravljena da probija teški oklop tamničkih vitezova.',
+    },
+    barukas_dagger: {
+      name: 'Barukin Bodež',
+      bonusText: '+15 STR · +15 AGI · +10% Kardio XP',
+      lore: 'Brzo sječivo Ledenog Vilenjaka koje ubrzava kondicioni napredak.',
+    },
+    demon_kings_daggers: {
+      name: 'Bodeži Vladara Demona',
+      bonusText: '+25 STR · +20 AGI · +15% XP za Dnevni Quest',
+      lore: 'Dvostruke munjevite oštrice osvojene od Barana, Kralja Bijelih Plamenova.',
+    },
+    kamishs_wrath: {
+      name: 'Gnjev Kamiša',
+      bonusText: '+40 STR · +35 AGI · +25% Raid Štete · +15% XP',
+      lore: 'Runski bodeži iskovani od zuba najvećeg zmaja katastrofe.',
+    },
+    high_knights_chestplate: {
+      name: 'Oklop Visokog Viteza',
+      bonusText: '+10 VIT · +1 Maks. Štit od Umora',
+      lore: 'Pojačani oklop koji čuva tvoj streak i daje dodatni Štit od Umora.',
+    },
+    red_knights_helmet: {
+      name: 'Kaciga Crvenog Viteza',
+      bonusText: '+12 VIT · +8 PER · +5% Globalnog XP',
+      lore: 'Vizir inspirisan Igrisom koji izoštrava Percepciju pred ulazak u Gate.',
+    },
+    demon_kings_necklace: {
+      name: 'Ogrlica Vladara Demona',
+      bonusText: '+10 na svih 5 Statova · Demon King Set (1/3)',
+      lore: 'Opsidijanski privjesak (+10% Gold i +10% XP kada nosiš 2+ dijela seta).',
+    },
+    demon_kings_earrings: {
+      name: 'Naušnice Vladara Demona',
+      bonusText: '+10 na svih 5 Statova · Demon King Set (1/3)',
+      lore: 'Kristalne naušnice koje pojačavaju rezonancu sa snažnim Gateovima.',
+    },
+    demon_kings_ring: {
+      name: 'Prsten Vladara Demona',
+      bonusText: '+10 na svih 5 Statova · Demon King Set (1/3)',
+      lore: 'Pečatni prsten koji zaključava sinergiju Vladara Demona.',
     },
   },
   titles: {
@@ -2009,6 +2474,11 @@ const BS_TRANSLATIONS: SystemTranslations = {
       name: 'Vladar Sjenki',
       requirement: 'Dostigni Nivo 20 i završi 4-dnevnu Promjenu Klase',
       passiveLabel: '+15% na sav XP & Gold · Otključava Ljubičastu Temu',
+    },
+    limit_breaker: {
+      name: 'Onaj Koji Ruši Svoje Granice',
+      requirement: 'Završi skriveni Tajni Quest',
+      passiveLabel: '+5% XP na sve treninge',
     },
   },
   nativeNotifications: {

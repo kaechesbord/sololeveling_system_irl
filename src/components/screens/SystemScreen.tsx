@@ -65,6 +65,7 @@ interface SystemScreenProps {
   onSetTopInsetPx: (px: number) => void;
   onToggleEveningWarning: () => void;
   onSimulateRollover: (mode: 'cleared' | 'missed') => void;
+  onTestSpawnGate: () => void;
   onResetProfile: () => void;
 }
 
@@ -90,6 +91,7 @@ export function SystemScreen({
   onSetTopInsetPx,
   onToggleEveningWarning,
   onSimulateRollover,
+  onTestSpawnGate,
   onResetProfile,
 }: SystemScreenProps) {
   const [confirmReset, setConfirmReset] = useState(false);
@@ -761,6 +763,15 @@ export function SystemScreen({
             {simulatedEveningWarning
               ? t.system.disableEveningPreview
               : t.system.enableEveningPreview}
+          </ActionButton>
+
+          <ActionButton
+            fullWidth
+            size="sm"
+            variant="secondary"
+            onClick={onTestSpawnGate}
+          >
+            {t.system.testSpawnGateBtn}
           </ActionButton>
 
           <div className="grid grid-cols-2 gap-2">

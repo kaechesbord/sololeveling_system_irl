@@ -34,6 +34,7 @@ interface JumpRopeCardProps {
   defaultTargetValue: number;
   language?: Language;
   locked?: boolean;
+  disableMetaControls?: boolean;
   onLog: (slot: ExerciseSlot, delta: number) => void;
   onSetSlotValue: (slot: ExerciseSlot, exactValue: number) => void;
   onUpdateTarget: (slot: ExerciseSlot, nextTarget: number | null) => void;
@@ -53,6 +54,7 @@ export function JumpRopeCard({
   defaultTargetValue,
   language = 'en',
   locked = false,
+  disableMetaControls = false,
   onLog,
   onSetSlotValue,
   onUpdateTarget,
@@ -116,7 +118,7 @@ export function JumpRopeCard({
   })();
 
   const handleModeSwitch = async (nextVariant: ExerciseVariantId) => {
-    if (nextVariant === slotProgress.variantId || locked || jumpRope.isActive) return;
+    if (nextVariant === slotProgress.variantId || locked || disableMetaControls || jumpRope.isActive) return;
     await jumpRope.resetSession();
     onSwapVariant(slotProgress.slot, nextVariant);
   };
@@ -148,7 +150,7 @@ export function JumpRopeCard({
   return (
     <SystemCard tone={isComplete || jumpRope.isActive ? 'accent' : 'default'} padding="md">
       {/* Cardio Mode Selector (Locked during active pocket tracking) */}
-      {!locked && !jumpRope.isActive && (
+      {!locked && !disableMetaControls && !jumpRope.isActive && (
         <div className="mb-3 grid grid-cols-3 gap-1.5 p-1 rounded-[4px] bg-slate-100 dark:bg-[#040B1A] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.22)]">
           <button
             type="button"
@@ -211,7 +213,7 @@ export function JumpRopeCard({
         </div>
 
         <div className="flex items-center gap-2 shrink-0 py-1">
-          {!locked && !jumpRope.isActive && (
+          {!locked && !disableMetaControls && !jumpRope.isActive && (
             <button
               type="button"
               onClick={() => setAdjustOpen((a) => !a)}
@@ -236,7 +238,7 @@ export function JumpRopeCard({
       </div>
 
       {/* Adjust Panel (Custom Target + Lower Logged Jumps) */}
-      {adjustOpen && !locked && !jumpRope.isActive && (
+      {adjustOpen && !locked && !disableMetaControls && !jumpRope.isActive && (
         <div className="mb-3.5 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-3">
           <div>
             <div className="flex items-center justify-between gap-2 mb-1.5">

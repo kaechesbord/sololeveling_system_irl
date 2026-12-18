@@ -53,13 +53,15 @@ export type SystemSoundType =
   | 'banner_ping'
   | 'quest_complete'
   | 'stat_levelup'
+  | 'equip_gear'
   | 'pocket_rest'
   | 'pocket_resume'
   | 'pocket_milestone'
   | 'pocket_goal'
-  | 'timer_tick';
+  | 'timer_tick'
+  | 'secret_quest';
 
-export type TabId = 'quest' | 'status' | 'shop' | 'rankings' | 'system';
+export type TabId = 'quest' | 'status' | 'shop' | 'system';
 
 export type TitleId =
   | 'awakened'
@@ -67,14 +69,61 @@ export type TitleId =
   | 'overcame_adversity'
   | 'early_awakener'
   | 'dungeon_conqueror'
-  | 'shadow_monarch';
+  | 'shadow_monarch'
+  | 'limit_breaker';
+
+export type ShopCategoryId =
+  | 'weapons'
+  | 'armor_accessories'
+  | 'keys_dungeons'
+  | 'consumables';
 
 export type ShopItemId =
   | 'mana_potion'
   | 'stealth_stone'
   | 'blessed_box'
   | 'dungeon_key'
-  | 'elixir_of_life';
+  | 'elixir_of_life'
+  | 'xp_potion';
+
+export type EquipmentSlotId =
+  | 'weapon'
+  | 'armor'
+  | 'helmet'
+  | 'necklace'
+  | 'earrings'
+  | 'ring';
+
+export type EquipmentId =
+  | 'kasakas_venom_fang'
+  | 'knight_killer'
+  | 'barukas_dagger'
+  | 'demon_kings_daggers'
+  | 'kamishs_wrath'
+  | 'high_knights_chestplate'
+  | 'red_knights_helmet'
+  | 'demon_kings_necklace'
+  | 'demon_kings_earrings'
+  | 'demon_kings_ring';
+
+export type GateRank = 'E-Rank' | 'D-Rank' | 'C-Rank' | 'B-Rank' | 'A-Rank' | 'S-Rank';
+
+export type InstantDungeonId = 'goblin_hideout' | 'abandoned_subway' | 'wolf_den';
+export type InstantDungeonCardioMode = 'steps' | 'jumps';
+
+export interface ActiveInstantDungeonState {
+  id: InstantDungeonId;
+  cardioMode: InstantDungeonCardioMode;
+  squatsDone: number;
+  squatsTarget: number;
+  pushupsDone: number;
+  pushupsTarget: number;
+  plankSecondsDone: number;
+  plankTargetSeconds: number;
+  cardioDone: number;
+  cardioTarget: number;
+  startedAt: number;
+}
 
 export interface ExerciseCatalogItem {
   id: ExerciseVariantId;
@@ -192,12 +241,50 @@ export interface InventoryState {
   blessed_box: number;
   dungeon_key: number;
   elixir_of_life: number;
+  xp_potion: number;
 }
 
 export interface ActiveEffectsState {
   xpBoostUntil: number | null;
+  xpPotionUntil: number | null;
   stealthUntil: number | null;
   restPassDateKey: string | null;
+}
+
+export type EquippedGearState = Record<EquipmentSlotId, EquipmentId | null>;
+
+export interface GearBonusSummary {
+  stats: HunterStats;
+  bossRaidDamagePct: number;
+  bossRaidGoldPct: number;
+  cardioXpPct: number;
+  dailyQuestXpPct: number;
+  globalXpPct: number;
+  globalGoldPct: number;
+  bonusFatigueShields: number;
+  demonKingSetCount: number;
+  demonKingSetActive: boolean;
+}
+
+export interface DungeonGateState {
+  id: string;
+  rank: GateRank;
+  isRedGate: boolean;
+  themeKey: 'subway' | 'frost' | 'demon_castle' | 'jeju' | 'double_dungeon' | 'red_ice';
+  pushTarget: number;
+  squatTarget: number;
+  coreTarget: number;
+  pushDone: number;
+  squatDone: number;
+  coreDone: number;
+  xpReward: number;
+  goldReward: number;
+  blessedBoxChancePct: number;
+  appraisalSenseReq: number;
+  spawnedAt: number;
+  enteredAt: number | null;
+  expiresAt: number;
+  status: 'discovered' | 'active' | 'completed';
 }
 
 export interface TitlesState {
@@ -265,8 +352,25 @@ export interface BlessedBoxReward {
   id: string;
   label: string;
   description: string;
-  rewardType: 'stat_points' | 'gold' | 'mana_potion' | 'xp_boost';
+  rewardType:
+    | 'stat_points'
+    | 'permanent_stat'
+    | 'gold'
+    | 'mana_potion'
+    | 'xp_potion'
+    | 'dungeon_key'
+    | 'xp_boost';
   amountLabel: string;
+}
+
+export interface SecretQuestReveal {
+  id: string;
+  title: string;
+  message: string;
+  xpReward: number;
+  goldReward: number;
+  blessedBoxAdded: number;
+  titleUnlockedNow: boolean;
 }
 
 export interface SystemState {
@@ -274,9 +378,16 @@ export interface SystemState {
   dailyQuest: DailyQuestState;
   dailyHabits: DailyHabitsState;
   hiddenQuest: HiddenQuestState | null;
+  hiddenQuestTriggeredToday: boolean;
+  instantDungeonsClearedToday: number;
+  activeInstantDungeon: ActiveInstantDungeonState | null;
+  overlimitProgress: Partial<Record<ExerciseSlot, number>>;
   bossRaid: BossRaidState;
+  activeGate: DungeonGateState | null;
   penaltyQuest: PenaltyQuestState;
   inventory: InventoryState;
+  equipment: EquippedGearState;
+  ownedGear: Partial<Record<EquipmentId, number>>;
   activeEffects: ActiveEffectsState;
   titles: TitlesState;
   jobChangeState: JobChangeState;

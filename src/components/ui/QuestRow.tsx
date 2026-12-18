@@ -37,6 +37,7 @@ interface QuestRowProps {
   language?: Language;
   icon: React.ReactNode;
   locked?: boolean;
+  disableMetaControls?: boolean;
   restTimer?: RestTimerController;
   restRewardsClaimed?: number;
   onLog: (slot: ExerciseSlot, delta: number) => void;
@@ -55,6 +56,7 @@ export function QuestRow({
   language = 'en',
   icon,
   locked = false,
+  disableMetaControls = false,
   restTimer,
   restRewardsClaimed = 0,
   onLog,
@@ -122,7 +124,7 @@ export function QuestRow({
 
   return (
     <SystemCard tone={isComplete ? 'accent' : 'default'} padding="md">
-      {slotProgress.slot === 'cardio_run' && !locked && (
+      {slotProgress.slot === 'cardio_run' && !locked && !disableMetaControls && (
         <div className="mb-3 grid grid-cols-3 gap-1.5 p-1 rounded-[4px] bg-slate-100 dark:bg-[#040B1A] border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.22)]">
           <button
             type="button"
@@ -203,7 +205,7 @@ export function QuestRow({
             </span>
           </div>
 
-          {!locked && (
+          {!locked && !disableMetaControls && (
             <div className="flex items-center justify-end gap-2.5 mt-1">
               <button
                 type="button"
@@ -239,7 +241,7 @@ export function QuestRow({
         {exText.cue}
       </p>
 
-      {adjustOpen && !locked && (
+      {adjustOpen && !locked && !disableMetaControls && (
         <div className="mb-3.5 p-3 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-3">
           {/* Target Adjustment */}
           <div>
@@ -380,7 +382,7 @@ export function QuestRow({
         </div>
       )}
 
-      {swapOpen && !locked && (
+      {swapOpen && !locked && !disableMetaControls && (
         <div className="mb-3.5 p-2.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/90 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.25)] space-y-1.5">
           <div className="text-[11px] font-semibold text-slate-500 dark:text-[var(--sys-accent-muted)] px-1 leading-snug">
             {t.quest.selectSlotTitle(slotText.label)}

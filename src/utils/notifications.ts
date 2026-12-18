@@ -2,7 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Language, ReminderSchedule, SystemSoundType } from '@/src/types/system';
 import { getTranslations } from '@/src/i18n/translations';
-import { triggerVibration } from '@/src/utils/haptics';
+import { triggerGoalDoubleHaptic, triggerVibration } from '@/src/utils/haptics';
 
 export type PushPermissionState = NotificationPermission | 'unsupported';
 
@@ -66,6 +66,7 @@ function mapToNativeChannel(soundType: SystemSoundType): NativeChannelSoundType 
     case 'rest_done':
       return 'rest_done';
     case 'sudden_quest':
+    case 'secret_quest':
       return 'sudden_quest';
     case 'level_up':
     case 'quest_complete':
@@ -322,6 +323,25 @@ function scheduleSynthesizedCue(soundType: SystemSoundType): void {
         // Crisp, subtle System metronome tick for final 5..1 countdown
         tone(1320.0, 0, 0.055, 'sine', 0.42);
         tone(1760.0, 0.005, 0.035, 'triangle', 0.22);
+        break;
+
+      case 'equip_gear':
+        // Crisp metallic blade-sheathe & System lock chime on buy/equip
+        tone(1046.5, 0, 0.09, 'sawtooth', 0.35, 1480.0);
+        tone(1975.53, 0.05, 0.14, 'triangle', 0.62);
+        tone(2637.02, 0.1, 0.26, 'sine', 0.68);
+        break;
+
+      case 'secret_quest':
+        // Dramatic high-priority Secret Quest awakening fanfare (deep impact + rising chord + crystalline peak)
+        tone(110.0, 0, 0.45, 'sawtooth', 0.62, 65.41);
+        tone(220.0, 0.04, 0.38, 'triangle', 0.68);
+        tone(523.25, 0.12, 0.22, 'sawtooth', 0.52);
+        tone(659.25, 0.22, 0.26, 'triangle', 0.78);
+        tone(783.99, 0.32, 0.28, 'triangle', 0.82);
+        tone(1046.5, 0.43, 0.36, 'triangle', 0.88);
+        tone(1567.98, 0.54, 0.46, 'sine', 0.9);
+        tone(2093.0, 0.64, 0.65, 'sine', 0.92);
         break;
     }
   };
@@ -734,12 +754,17 @@ export function playSystemSound(
     (soundType === 'urgent_warning' ||
       soundType === 'rest_done' ||
       soundType === 'sudden_quest' ||
+      soundType === 'secret_quest' ||
       soundType === 'level_up');
 
   if (shouldVibrate) {
-    const duration =
-      soundType === 'sudden_quest' || soundType === 'urgent_warning' ? 240 : 170;
-    void triggerVibration(duration);
+    if (soundType === 'secret_quest') {
+      void triggerGoalDoubleHaptic();
+    } else {
+      const duration =
+        soundType === 'sudden_quest' || soundType === 'urgent_warning' ? 240 : 170;
+      void triggerVibration(duration);
+    }
   }
 
   scheduleSynthesizedCue(soundType);

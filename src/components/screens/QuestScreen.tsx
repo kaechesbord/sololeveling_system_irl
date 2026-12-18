@@ -17,13 +17,21 @@ import {
   Timer,
   X,
 } from 'lucide-react';
-import { ExerciseSlot, ExerciseVariantId, SystemState } from '@/src/types/system';
+import {
+  ExerciseSlot,
+  ExerciseVariantId,
+  InstantDungeonCardioMode,
+  InstantDungeonId,
+  SystemState,
+} from '@/src/types/system';
 import { EXERCISE_CATALOG } from '@/src/data/exercises';
 import { getTranslations } from '@/src/i18n/translations';
 import {
+  computeGearBonuses,
   getCountdownToMidnight,
   getDailyClearBonusXp,
   getDailyClearGold,
+  getEffectiveStats,
   getHiddenQuestChance,
   getHunterRank,
   getStreakMultiplier,
@@ -40,6 +48,8 @@ import { QuestRow } from '@/src/components/ui/QuestRow';
 import { RunningPedometerCard } from '@/src/components/ui/RunningPedometerCard';
 import { JumpRopeCard } from '@/src/components/ui/JumpRopeCard';
 import { PenaltyRecoveryCard } from '@/src/components/ui/PenaltyRecoveryCard';
+import { DungeonGateCard } from '@/src/components/ui/DungeonGateCard';
+import { InstantDungeonsCard } from '@/src/components/ui/InstantDungeonsCard';
 import { ExerciseCountdownTimer } from '@/src/components/ui/ExerciseCountdownTimer';
 import { TappableName } from '@/src/components/ui/TappableName';
 import { RestTimerController } from '@/src/hooks/useRestTimer';
@@ -58,6 +68,18 @@ interface QuestScreenProps {
   onLogHiddenQuest: (delta: number) => void;
   onDismissHiddenQuest: () => void;
   onStartJobChange: () => void;
+  onEnterGate: () => void;
+  onLogGateTask: (task: 'push' | 'squat' | 'core', delta: number) => void;
+  onClaimGate: () => void;
+  onDismissGate: () => void;
+  onEnterInstantDungeon: (id: InstantDungeonId, cardioMode?: InstantDungeonCardioMode) => void;
+  onSwitchInstantDungeonCardioMode: (mode: InstantDungeonCardioMode) => void;
+  onLogInstantDungeonTask: (
+    task: 'squats' | 'pushups' | 'plank' | 'cardio',
+    delta: number
+  ) => void;
+  onRetreatInstantDungeon: () => void;
+  onClaimInstantDungeon: () => void;
   onLogBossRaidTask: (exercise: 'pushups' | 'squats' | 'core', delta: number) => void;
   onClaimBossRaid: () => void;
   onLogPenaltyTask: (task: 'mobility' | 'walk', delta: number) => void;
@@ -137,6 +159,15 @@ export function QuestScreen({
   onLogHiddenQuest,
   onDismissHiddenQuest,
   onStartJobChange,
+  onEnterGate,
+  onLogGateTask,
+  onClaimGate,
+  onDismissGate,
+  onEnterInstantDungeon,
+  onSwitchInstantDungeonCardioMode,
+  onLogInstantDungeonTask,
+  onRetreatInstantDungeon,
+  onClaimInstantDungeon,
   onLogBossRaidTask,
   onClaimBossRaid,
   onLogPenaltyTask,
@@ -148,9 +179,13 @@ export function QuestScreen({
     dailyQuest,
     dailyHabits,
     hiddenQuest,
+    instantDungeonsClearedToday,
+    activeInstantDungeon,
     bossRaid,
+    activeGate,
     penaltyQuest,
     activeEffects,
+    equipment,
     titles,
     jobChangeState,
     simulatedEveningWarning,
@@ -178,11 +213,14 @@ export function QuestScreen({
       0
     ) / 4;
 
+  const nowMs = Date.now();
   const restPassActiveToday = activeEffects.restPassDateKey === dailyQuest.dateKey;
   const stealthActive =
-    activeEffects.stealthUntil !== null && activeEffects.stealthUntil > Date.now();
+    activeEffects.stealthUntil !== null && activeEffects.stealthUntil > nowMs;
   const xpBoostActive =
-    activeEffects.xpBoostUntil !== null && activeEffects.xpBoostUntil > Date.now();
+    activeEffects.xpBoostUntil !== null && activeEffects.xpBoostUntil > nowMs;
+  const xpPotionActive =
+    activeEffects.xpPotionUntil !== null && activeEffects.xpPotionUntil > nowMs;
 
   const isEveningWarning =
     !dailyQuest.dailyClearClaimed &&
@@ -190,28 +228,34 @@ export function QuestScreen({
     !stealthActive &&
     (countdown.isEveningWindow || simulatedEveningWarning);
 
+  const gearBonuses = computeGearBonuses(equipment);
+  const effectiveStats = getEffectiveStats(profile.stats, gearBonuses);
+
   const xpNeeded = getXpNeededForNextLevel(profile.level);
   const rank = getHunterRank(profile.level);
   const multiplier = getStreakMultiplier(profile.currentStreak);
 
   const potentialClearXp = getDailyClearBonusXp(
     profile.currentStreak,
-    profile.stats,
+    effectiveStats,
     profile.difficulty,
     penaltyQuest,
     titles.equipped,
-    xpBoostActive
+    xpBoostActive,
+    xpPotionActive,
+    gearBonuses
   );
   const potentialClearGold = getDailyClearGold(
     profile.currentStreak,
-    profile.stats,
+    effectiveStats,
     penaltyQuest,
     titles.equipped,
-    dailyQuest.slots.cardio_run.variantId === 'running'
+    dailyQuest.slots.cardio_run.variantId === 'running',
+    gearBonuses
   );
 
   const senseChancePct = Math.round(
-    getHiddenQuestChance(profile.stats.sense, titles.equipped) * 100
+    getHiddenQuestChance(effectiveStats.sense, titles.equipped) * 100
   );
 
   const handleClaim = () => {
@@ -347,10 +391,11 @@ export function QuestScreen({
             </span>
           </div>
 
-          {(xpBoostActive || stealthActive || restPassActiveToday) && (
+          {(xpBoostActive || xpPotionActive || stealthActive || restPassActiveToday) && (
             <div className="mt-2 text-[11px] font-semibold text-[var(--sys-accent-text)] flex flex-wrap items-center gap-x-2 gap-y-1">
               <span>{t.quest.activeBuffsLabel}</span>
               {xpBoostActive && <span>{t.quest.xpBoost2x}</span>}
+              {xpPotionActive && <span>{t.quest.xpPotionBuff}</span>}
               {stealthActive && <span>{t.quest.stealthMode24h}</span>}
               {restPassActiveToday && <span>{t.quest.elixirRestPass}</span>}
             </div>
@@ -517,6 +562,21 @@ export function QuestScreen({
             </div>
           )}
         </SystemCard>
+      )}
+
+      {/* Dimensional Dungeon Gate Card (Sense & Rank) */}
+      {activeGate && (
+        <DungeonGateCard
+          gate={activeGate}
+          userRank={rank}
+          totalSense={effectiveStats.sense}
+          gearBonuses={gearBonuses}
+          language={language}
+          onEnterGate={onEnterGate}
+          onLogGateTask={onLogGateTask}
+          onClaimGate={onClaimGate}
+          onDismissGate={onDismissGate}
+        />
       )}
 
       {/* Instant Dungeon Boss Raid Card */}
@@ -708,10 +768,11 @@ export function QuestScreen({
           )}
           level={profile.level}
           difficulty={profile.difficulty}
-          strength={profile.stats.strength}
+          strength={effectiveStats.strength}
           language={language}
           icon={renderSlotIcon('push')}
-          locked={dailyQuest.dailyClearClaimed}
+          locked={false}
+          disableMetaControls={dailyQuest.dailyClearClaimed}
           restTimer={restTimer}
           restRewardsClaimed={restRewardsClaimed}
           onLog={onLogSlot}
@@ -731,10 +792,11 @@ export function QuestScreen({
           )}
           level={profile.level}
           difficulty={profile.difficulty}
-          strength={profile.stats.strength}
+          strength={effectiveStats.strength}
           language={language}
           icon={renderSlotIcon('pull_posterior')}
-          locked={dailyQuest.dailyClearClaimed}
+          locked={false}
+          disableMetaControls={dailyQuest.dailyClearClaimed}
           restTimer={restTimer}
           restRewardsClaimed={restRewardsClaimed}
           onLog={onLogSlot}
@@ -754,10 +816,11 @@ export function QuestScreen({
           )}
           level={profile.level}
           difficulty={profile.difficulty}
-          strength={profile.stats.strength}
+          strength={effectiveStats.strength}
           language={language}
           icon={renderSlotIcon('legs_core')}
-          locked={dailyQuest.dailyClearClaimed}
+          locked={false}
+          disableMetaControls={dailyQuest.dailyClearClaimed}
           restTimer={restTimer}
           restRewardsClaimed={restRewardsClaimed}
           onLog={onLogSlot}
@@ -777,7 +840,8 @@ export function QuestScreen({
               { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
             )}
             language={language}
-            locked={dailyQuest.dailyClearClaimed}
+            locked={false}
+            disableMetaControls={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
             onSetSlotValue={onSetSlotValue}
             onUpdateTarget={onUpdateSlotTarget}
@@ -794,7 +858,8 @@ export function QuestScreen({
               { jobChangeActive, manaReduced: dailyQuest.slots.cardio_run.manaReduced }
             )}
             language={language}
-            locked={dailyQuest.dailyClearClaimed}
+            locked={false}
+            disableMetaControls={dailyQuest.dailyClearClaimed}
             onLog={onLogSlot}
             onSetSlotValue={onSetSlotValue}
             onUpdateTarget={onUpdateSlotTarget}
@@ -812,10 +877,11 @@ export function QuestScreen({
             )}
             level={profile.level}
             difficulty={profile.difficulty}
-            strength={profile.stats.strength}
+            strength={effectiveStats.strength}
             language={language}
             icon={renderSlotIcon('cardio_run')}
-            locked={dailyQuest.dailyClearClaimed}
+            locked={false}
+            disableMetaControls={dailyQuest.dailyClearClaimed}
             restTimer={restTimer}
             restRewardsClaimed={restRewardsClaimed}
             onLog={onLogSlot}
@@ -825,6 +891,18 @@ export function QuestScreen({
           />
         )}
       </div>
+
+      {/* Repeatable Optional Instant Dungeons (Zero Penalty + Soft Cap) */}
+      <InstantDungeonsCard
+        clearedToday={instantDungeonsClearedToday ?? 0}
+        activeDungeon={activeInstantDungeon ?? null}
+        language={language}
+        onEnter={onEnterInstantDungeon}
+        onSwitchCardioMode={onSwitchInstantDungeonCardioMode}
+        onLogTask={onLogInstantDungeonTask}
+        onRetreat={onRetreatInstantDungeon}
+        onClaim={onClaimInstantDungeon}
+      />
     </div>
   );
 }

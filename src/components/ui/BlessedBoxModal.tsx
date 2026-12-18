@@ -1,5 +1,5 @@
 import React from 'react';
-import { Coins, FlaskConical, Gift, TrendingUp, Zap } from 'lucide-react';
+import { Coins, FlaskConical, Gift, KeyRound, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import { BlessedBoxReward, Language } from '@/src/types/system';
 import { getTranslations } from '@/src/i18n/translations';
 import { SystemCard } from '@/src/components/ui/SystemCard';
@@ -22,11 +22,16 @@ export function BlessedBoxModal({
 
   const renderRewardIcon = () => {
     switch (reward.rewardType) {
+      case 'permanent_stat':
+        return <Sparkles size={26} strokeWidth={1.75} />;
       case 'stat_points':
         return <TrendingUp size={26} strokeWidth={1.75} />;
       case 'gold':
         return <Coins size={26} strokeWidth={1.75} />;
+      case 'dungeon_key':
+        return <KeyRound size={26} strokeWidth={1.75} />;
       case 'mana_potion':
+      case 'xp_potion':
         return <FlaskConical size={26} strokeWidth={1.75} />;
       case 'xp_boost':
       default:

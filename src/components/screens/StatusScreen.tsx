@@ -14,9 +14,17 @@ import {
   TrendingUp,
   Zap,
 } from 'lucide-react';
-import { StatKey, SystemState, TitleId } from '@/src/types/system';
 import {
+  EquipmentSlotId,
+  StatKey,
+  SystemState,
+  TitleId,
+} from '@/src/types/system';
+import {
+  computeGearBonuses,
+  EMPTY_EQUIPPED_GEAR,
   getAgilityEfficiencyBonus,
+  getEffectiveStats,
   getHiddenQuestChance,
   getHunterRank,
   getIntelligenceGlobalBonus,
@@ -32,8 +40,7 @@ import {
   stepsToKm,
   VITALITY_PROGRESS_PER_STAT,
 } from '@/src/utils/systemMath';
-import { TITLES_CATALOG } from '@/src/data/rpgData';
-import { buildSortedLeaderboard } from '@/src/data/mockHunters';
+import { EQUIPMENT_BY_ID, TITLES_CATALOG } from '@/src/data/rpgData';
 import { getTranslations } from '@/src/i18n/translations';
 import { SystemCard } from '@/src/components/ui/SystemCard';
 import { SystemWindowHeader } from '@/src/components/ui/SystemWindowHeader';
@@ -47,6 +54,7 @@ interface StatusScreenProps {
   onAllocateStat: (statKey: StatKey) => void;
   onUpdateName: (name: string) => void;
   onEquipTitle: (titleId: TitleId) => void;
+  onUnequipSlot: (slot: EquipmentSlotId) => void;
 }
 
 export function StatusScreen({
@@ -54,27 +62,36 @@ export function StatusScreen({
   onAllocateStat,
   onUpdateName,
   onEquipTitle,
+  onUnequipSlot,
 }: StatusScreenProps) {
-  const { profile, titles, jobChangeState } = state;
+  const { profile, titles, jobChangeState, equipment } = state;
   const t = getTranslations(profile.language);
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState(profile.name);
+
+  const gearState = equipment ?? EMPTY_EQUIPPED_GEAR;
+  const gearBonuses = computeGearBonuses(gearState);
+  const effectiveStats = getEffectiveStats(profile.stats, gearBonuses);
 
   const rank = getHunterRank(profile.level);
   const nextRank = getNextRankThreshold(profile.level);
   const xpNeeded = getXpNeededForNextLevel(profile.level);
   const multiplier = getStreakMultiplier(profile.currentStreak);
-  const { percentile } = buildSortedLeaderboard(profile);
 
-  const maxShields = getMaxFatigueShields(profile.stats.vitality);
-  const strBonusPct = Math.round(getStrengthXpBonus(profile.stats.strength) * 100);
-  const agiBonusPct = Math.round(getAgilityEfficiencyBonus(profile.stats.agility) * 100);
-  const restSecs = getRestTimerSeconds(profile.stats.agility, 60);
+  const maxShields = getMaxFatigueShields(
+    effectiveStats.vitality,
+    gearBonuses.bonusFatigueShields
+  );
+  const strBonusPct = Math.round(getStrengthXpBonus(effectiveStats.strength) * 100);
+  const agiBonusPct = Math.round(
+    getAgilityEfficiencyBonus(effectiveStats.agility) * 100
+  );
+  const restSecs = getRestTimerSeconds(effectiveStats.agility, 60);
   const hiddenQuestPct = Math.round(
-    getHiddenQuestChance(profile.stats.sense, titles.equipped) * 100
+    getHiddenQuestChance(effectiveStats.sense, titles.equipped) * 100
   );
   const intGlobalPct = Math.round(
-    getIntelligenceGlobalBonus(profile.stats.intelligence) * 100
+    getIntelligenceGlobalBonus(effectiveStats.intelligence) * 100
   );
 
   const daysTowardNextShield = profile.fatigueShields.streakCycleDays;
@@ -90,7 +107,7 @@ export function StatusScreen({
   const localizedEquippedTitle = t.titles[titles.equipped]?.name ?? profile.title;
 
   const statCtx = {
-    value: profile.stats.strength,
+    value: effectiveStats.strength,
     strBonusPct,
     agiBonusPct,
     restSecs,
@@ -110,6 +127,7 @@ export function StatusScreen({
     code: string;
     name: string;
     value: number;
+    gearBonus: number;
     effect: string;
     icon: React.ReactNode;
   }[] = [
@@ -117,10 +135,11 @@ export function StatusScreen({
       key: 'strength',
       code: t.status.stats.strength.code,
       name: t.status.stats.strength.name,
-      value: profile.stats.strength,
+      value: effectiveStats.strength,
+      gearBonus: gearBonuses.stats.strength,
       effect: t.status.stats.strength.plainEffect({
         ...statCtx,
-        value: profile.stats.strength,
+        value: effectiveStats.strength,
       }),
       icon: <Zap size={18} strokeWidth={1.75} />,
     },
@@ -128,10 +147,11 @@ export function StatusScreen({
       key: 'agility',
       code: t.status.stats.agility.code,
       name: t.status.stats.agility.name,
-      value: profile.stats.agility,
+      value: effectiveStats.agility,
+      gearBonus: gearBonuses.stats.agility,
       effect: t.status.stats.agility.plainEffect({
         ...statCtx,
-        value: profile.stats.agility,
+        value: effectiveStats.agility,
       }),
       icon: <TrendingUp size={18} strokeWidth={1.75} />,
     },
@@ -139,10 +159,11 @@ export function StatusScreen({
       key: 'vitality',
       code: t.status.stats.vitality.code,
       name: t.status.stats.vitality.name,
-      value: profile.stats.vitality,
+      value: effectiveStats.vitality,
+      gearBonus: gearBonuses.stats.vitality,
       effect: t.status.stats.vitality.plainEffect({
         ...statCtx,
-        value: profile.stats.vitality,
+        value: effectiveStats.vitality,
       }),
       icon: <Heart size={18} strokeWidth={1.75} />,
     },
@@ -150,10 +171,11 @@ export function StatusScreen({
       key: 'sense',
       code: t.status.stats.sense.code,
       name: t.status.stats.sense.name,
-      value: profile.stats.sense,
+      value: effectiveStats.sense,
+      gearBonus: gearBonuses.stats.sense,
       effect: t.status.stats.sense.plainEffect({
         ...statCtx,
-        value: profile.stats.sense,
+        value: effectiveStats.sense,
       }),
       icon: <Eye size={18} strokeWidth={1.75} />,
     },
@@ -161,13 +183,23 @@ export function StatusScreen({
       key: 'intelligence',
       code: t.status.stats.intelligence.code,
       name: t.status.stats.intelligence.name,
-      value: profile.stats.intelligence,
+      value: effectiveStats.intelligence,
+      gearBonus: gearBonuses.stats.intelligence,
       effect: t.status.stats.intelligence.plainEffect({
         ...statCtx,
-        value: profile.stats.intelligence,
+        value: effectiveStats.intelligence,
       }),
       icon: <Brain size={18} strokeWidth={1.75} />,
     },
+  ];
+
+  const loadoutSlots: EquipmentSlotId[] = [
+    'weapon',
+    'armor',
+    'helmet',
+    'necklace',
+    'earrings',
+    'ring',
   ];
 
   return (
@@ -369,9 +401,16 @@ export function StatusScreen({
               </div>
 
               <div className="flex items-center gap-2.5 shrink-0">
-                <span className="text-[18px] font-bold tabular-nums text-slate-900 dark:text-white w-8 text-right">
-                  {stat.value}
-                </span>
+                <div className="text-right tabular-nums">
+                  <span className="text-[18px] font-bold text-slate-900 dark:text-white">
+                    {stat.value}
+                  </span>
+                  {stat.gearBonus > 0 && (
+                    <span className="ml-1 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      {t.status.gearBonusTag(stat.gearBonus)}
+                    </span>
+                  )}
+                </div>
                 <ActionButton
                   size="sm"
                   variant={profile.statPointsAvailable > 0 ? 'primary' : 'secondary'}
@@ -387,25 +426,109 @@ export function StatusScreen({
         </div>
       </SystemCard>
 
-      {/* Equippable Titles with Passive Buffs */}
+      {/* Equipped Gear Loadout */}
       <SystemCard>
-        <div className="flex items-center justify-between gap-2 mb-3.5">
-          <div className="flex items-center gap-2">
-            <Crown size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
-            <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
-              {t.status.titlesCardTitle}
-            </h2>
+        <div className="flex items-start justify-between gap-2 mb-3">
+          <div>
+            <div className="flex items-center gap-2">
+              <Shield size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+              <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
+                {t.status.loadoutTitle}
+              </h2>
+            </div>
+            <p className="text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {t.status.loadoutSubtitle}
+            </p>
           </div>
-          <span className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
-            {t.status.titlesUnlockedCount(titles.unlocked.length, TITLES_CATALOG.length)}
-          </span>
         </div>
 
+        {(gearBonuses.demonKingSetCount > 0 || gearBonuses.demonKingSetActive) && (
+          <div className="mb-3 p-2.5 rounded-[4px] border border-[rgba(var(--sys-accent-rgb),0.35)] bg-[rgba(var(--sys-accent-rgb),0.1)] text-[11.5px] font-semibold text-[var(--sys-accent-text)]">
+            {gearBonuses.demonKingSetActive
+              ? t.status.demonSetActive(gearBonuses.demonKingSetCount)
+              : t.status.demonSetPartial(gearBonuses.demonKingSetCount)}
+          </div>
+        )}
+
         <div className="divide-y divide-slate-200/80 dark:divide-[rgba(var(--sys-accent-rgb),0.14)]">
-          {TITLES_CATALOG.map((item) => {
-            const isUnlocked = titles.unlocked.includes(item.id);
-            const isEquipped = titles.equipped === item.id;
-            const titleText = t.titles[item.id];
+          {loadoutSlots.map((slotId) => {
+            const equipId = gearState[slotId];
+            const def = equipId ? EQUIPMENT_BY_ID[equipId] : null;
+            const eqText = equipId ? t.equipmentItems[equipId] : null;
+
+            return (
+              <div
+                key={slotId}
+                className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <span>{t.status.slotLabels[slotId]}</span>
+                    {def && (
+                      <span className="text-[var(--sys-accent-text)]">
+                        · {def.rankLabel}
+                      </span>
+                    )}
+                  </div>
+                  {eqText ? (
+                    <>
+                      <div className="text-[13.5px] font-bold text-slate-900 dark:text-white">
+                        <TappableName text={eqText.name} />
+                      </div>
+                      <div className="text-[11px] font-medium text-[var(--sys-accent-text)]">
+                        {eqText.bonusText}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="text-[12.5px] text-slate-400 dark:text-slate-500">
+                      {t.status.emptySlotLabel}
+                    </div>
+                  )}
+                </div>
+
+                {equipId && (
+                  <ActionButton
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => onUnequipSlot(slotId)}
+                    className="shrink-0"
+                  >
+                    {t.status.unequipBtn}
+                  </ActionButton>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </SystemCard>
+
+      {/* Equippable Titles with Passive Buffs */}
+      {(() => {
+        const visibleTitles = TITLES_CATALOG.filter(
+          (item) => item.id !== 'limit_breaker' || titles.unlocked.includes('limit_breaker')
+        );
+        const visibleUnlockedCount = visibleTitles.filter((item) =>
+          titles.unlocked.includes(item.id)
+        ).length;
+        return (
+          <SystemCard>
+            <div className="flex items-center justify-between gap-2 mb-3.5">
+              <div className="flex items-center gap-2">
+                <Crown size={18} strokeWidth={1.75} className="text-[var(--sys-accent-text)]" />
+                <h2 className="text-[16px] font-bold text-slate-900 dark:text-white">
+                  {t.status.titlesCardTitle}
+                </h2>
+              </div>
+              <span className="text-[12px] font-medium text-slate-500 dark:text-[var(--sys-accent-muted)] tabular-nums">
+                {t.status.titlesUnlockedCount(visibleUnlockedCount, visibleTitles.length)}
+              </span>
+            </div>
+
+            <div className="divide-y divide-slate-200/80 dark:divide-[rgba(var(--sys-accent-rgb),0.14)]">
+              {visibleTitles.map((item) => {
+                const isUnlocked = titles.unlocked.includes(item.id);
+                const isEquipped = titles.equipped === item.id;
+                const titleText = t.titles[item.id];
 
             return (
               <div
@@ -453,6 +576,8 @@ export function StatusScreen({
           })}
         </div>
       </SystemCard>
+        );
+      })()}
 
       {/* Personal Highscores */}
       <SystemCard className="lg:col-span-2">
@@ -507,10 +632,10 @@ export function StatusScreen({
           </div>
           <div className="p-3.5 rounded-[4px] bg-slate-50 dark:bg-[#040B1A]/85 border border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.2)]">
             <div className="text-[12px] text-slate-500 dark:text-[var(--sys-accent-muted)]">
-              {t.status.associationTier}
+              {t.status.hunterRankTile}
             </div>
             <div className="text-[18px] font-bold tabular-nums text-[var(--sys-accent-text)] mt-1">
-              {t.status.topPct(Math.max(1, 100 - percentile))}
+              {rank}
             </div>
           </div>
         </div>

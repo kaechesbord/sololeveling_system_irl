@@ -7,21 +7,24 @@ import {
   Settings,
   ShoppingBag,
   Sun,
-  Trophy,
   User,
 } from 'lucide-react';
 import { TabId } from '@/src/types/system';
-import { getHunterRank } from '@/src/utils/systemMath';
+import {
+  computeGearBonuses,
+  getEffectiveStats,
+  getHunterRank,
+} from '@/src/utils/systemMath';
 import { useSystemState } from '@/src/hooks/useSystemState';
 import { useRestTimer } from '@/src/hooks/useRestTimer';
 import { getTranslations } from '@/src/i18n/translations';
 import { SystemAlertBanner } from '@/src/components/SystemAlertBanner';
 import { BlessedBoxModal } from '@/src/components/ui/BlessedBoxModal';
+import { SecretQuestModal } from '@/src/components/ui/SecretQuestModal';
 import { TappableName } from '@/src/components/ui/TappableName';
 import { QuestScreen } from '@/src/components/screens/QuestScreen';
 import { StatusScreen } from '@/src/components/screens/StatusScreen';
 import { ShopScreen } from '@/src/components/screens/ShopScreen';
-import { RankingsScreen } from '@/src/components/screens/RankingsScreen';
 import { SystemScreen } from '@/src/components/screens/SystemScreen';
 
 export default function App() {
@@ -32,6 +35,8 @@ export default function App() {
     pushPermission,
     lastBlessedReward,
     clearBlessedReward,
+    lastSecretQuestReveal,
+    clearSecretQuestReveal,
     enablePushNotifications,
     dismissAlert,
     logSlot,
@@ -48,11 +53,26 @@ export default function App() {
     logPenaltyTask,
     allocateStat,
     buyShopItem,
+    buyEquipment,
+    sellEquipment,
+    equipItem,
+    unequipSlot,
     useManaPotion,
+    useXpPotion,
     useElixirOfLife,
     useStealthStone,
     useDungeonKey,
     openBlessedBox,
+    testSpawnGate,
+    enterDungeonGate,
+    logGateTask,
+    claimDungeonGate,
+    dismissDungeonGate,
+    enterInstantDungeon,
+    switchInstantDungeonCardioMode,
+    logInstantDungeonTask,
+    retreatInstantDungeon,
+    claimInstantDungeon,
     logBossRaidTask,
     claimBossRaid,
     equipTitle,
@@ -70,7 +90,6 @@ export default function App() {
     restoreBackupState,
     setTopInsetPx,
     updateHunterName,
-    toggleFriend,
     updateReminder,
     previewReminder,
     previewSoundProfile,
@@ -80,16 +99,21 @@ export default function App() {
     resetSystemProfile,
   } = useSystemState();
 
-  const { profile, inventory } = state;
+  const { profile, inventory, ownedGear, equipment } = state;
   const language = profile.language;
   const t = getTranslations(language);
+  const gearBonuses = computeGearBonuses(equipment);
+  const effectiveStats = getEffectiveStats(profile.stats, gearBonuses);
+
   const restTimer = useRestTimer({
-    agility: profile.stats.agility,
+    agility: effectiveStats.agility,
     language,
     onCompleteRest: completeRestInterval,
   });
   const rank = getHunterRank(profile.level);
-  const totalInventoryCount = Object.values(inventory).reduce((sum, n) => sum + (n ?? 0), 0);
+  const totalInventoryCount =
+    Object.values(inventory).reduce((sum, n) => sum + (n ?? 0), 0) +
+    Object.values(ownedGear ?? {}).reduce<number>((sum, n) => sum + (n ?? 0), 0);
 
   const navItems: {
     id: TabId;
@@ -113,11 +137,6 @@ export default function App() {
       label: t.nav.tabs.shop,
       icon: <ShoppingBag size={19} strokeWidth={1.75} />,
       badge: totalInventoryCount > 0 ? totalInventoryCount : undefined,
-    },
-    {
-      id: 'rankings',
-      label: t.nav.tabs.rankings,
-      icon: <Trophy size={19} strokeWidth={1.75} />,
     },
     {
       id: 'system',
@@ -288,6 +307,15 @@ export default function App() {
               onLogHiddenQuest={logHiddenQuest}
               onDismissHiddenQuest={dismissHiddenQuest}
               onStartJobChange={startJobChangeQuest}
+              onEnterGate={enterDungeonGate}
+              onLogGateTask={logGateTask}
+              onClaimGate={claimDungeonGate}
+              onDismissGate={dismissDungeonGate}
+              onEnterInstantDungeon={enterInstantDungeon}
+              onSwitchInstantDungeonCardioMode={switchInstantDungeonCardioMode}
+              onLogInstantDungeonTask={logInstantDungeonTask}
+              onRetreatInstantDungeon={retreatInstantDungeon}
+              onClaimInstantDungeon={claimInstantDungeon}
               onLogBossRaidTask={logBossRaidTask}
               onClaimBossRaid={claimBossRaid}
               onLogPenaltyTask={logPenaltyTask}
@@ -300,6 +328,7 @@ export default function App() {
               onAllocateStat={allocateStat}
               onUpdateName={updateHunterName}
               onEquipTitle={equipTitle}
+              onUnequipSlot={unequipSlot}
             />
           )}
 
@@ -307,16 +336,17 @@ export default function App() {
             <ShopScreen
               state={state}
               onBuyItem={buyShopItem}
+              onBuyEquipment={buyEquipment}
+              onSellEquipment={sellEquipment}
+              onEquipItem={equipItem}
+              onUnequipSlot={unequipSlot}
               onUseManaPotion={useManaPotion}
+              onUseXpPotion={useXpPotion}
               onUseElixirOfLife={useElixirOfLife}
               onUseStealthStone={useStealthStone}
               onUseDungeonKey={useDungeonKey}
               onOpenBlessedBox={openBlessedBox}
             />
-          )}
-
-          {activeTab === 'rankings' && (
-            <RankingsScreen state={state} onToggleFriend={toggleFriend} />
           )}
 
           {activeTab === 'system' && (
@@ -342,19 +372,20 @@ export default function App() {
               onSetTopInsetPx={setTopInsetPx}
               onToggleEveningWarning={toggleSimulatedEveningWarning}
               onSimulateRollover={simulateDayRollover}
+              onTestSpawnGate={testSpawnGate}
               onResetProfile={resetSystemProfile}
             />
           )}
         </main>
       </div>
 
-      {/* Mobile Bottom 5-Tab Navigation Bar */}
+      {/* Mobile Bottom 4-Tab Navigation Bar */}
       <nav
         aria-label="Primary navigation"
         style={{
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
         }}
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-5 border-t border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-bar-dark)]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 min-h-[64px] grid grid-cols-4 border-t border-slate-300/80 dark:border-[rgba(var(--sys-accent-rgb),0.3)] bg-white dark:bg-[var(--sys-surface-bar-dark)]"
       >
         {navItems.map((item) => {
           const isActive = activeTab === item.id;
@@ -400,6 +431,11 @@ export default function App() {
         reward={lastBlessedReward}
         language={language}
         onClose={clearBlessedReward}
+      />
+      <SecretQuestModal
+        reveal={lastSecretQuestReveal}
+        language={language}
+        onClose={clearSecretQuestReveal}
       />
     </div>
   );
